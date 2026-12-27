@@ -123,6 +123,7 @@ grunt like อืม or โอ้, because that is what most noises become. More
 - When a recording begins and ends: [listen.h](components/thai_stt/listen.h). While you speak, the board writes down again and again what is there so far; that is also how it tells speech from noise.
 - Tests without a board: [test/emulator.sh](test/emulator.sh) runs the real app in Espressif's emulator, with a finger on its screen; `tools/listen.py` shows on a PC what the board
   would show, and when.
+- The same recogniser as a program for Linux on a K230, the chip of the CanMV-K230 boards: [k230/](k230/). So far in an emulator only.
 
 ## Licences
 
