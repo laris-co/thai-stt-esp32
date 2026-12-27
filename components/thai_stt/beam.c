@@ -12,10 +12,8 @@ static uint32_t find(const lm_t *m, uint64_t key, int n)          // key: n piec
 {
     const uint64_t h = mix(key | (uint64_t)n << 60);
     const uint32_t mark = (h & 0x7ffff) ? (h & 0x7ffff) : 1;
-    for (uint32_t i = (h >> 32) * m->n >> 32;; i = i + 1 == m->n ? 0 : i + 1) {
-        const uint32_t e = m->tab[i];
-        if (!e || e >> 13 == mark) return e;
-    }
+    for (const uint32_t *e = m->tab + ((h >> 32) * m->n >> 32);; e = e + 1 == m->tab + m->n ? m->tab : e + 1)
+        if (!*e || *e >> 13 == mark) return *e;
 }
 
 int lm_open(lm_t *m, const void *file, size_t size)
@@ -93,19 +91,17 @@ static inline void insert(best_t *list, int i, float value, int what)           
 
 static inline int fits(const best_t *list, int n, float sum) { return sum >= list[0].value - 14 && (n < BEAMS || sum > list[n - 1].value); }
 
-void beam_step(beam_t *s, const float *p)
+#define PICKS 20
+static inline int choose(best_t *pick, int k, float p, int piece) // the pieces worth a try in one frame; returns how many
 {
-    // the pieces worth a try in this frame
-    int pick[20], k = 0;
-    const int blank = s->blank;
-    float top = p[blank];
-    for (int i = 0; i < blank; i++) if (p[i] > top) top = p[i];
-    for (int i = 0; i < blank; i++) if (p[i] > top - 7) {
-        int j = k < 20 ? k++ : p[i] > p[pick[19]] ? 19 : -1;
-        if (j < 0) continue;
-        for (; j && p[pick[j - 1]] < p[i]; j--) pick[j] = pick[j - 1];
-        pick[j] = i;
-    }
+    if (k < PICKS) insert(pick, k++, p, piece);
+    else if (p > pick[PICKS - 1].value) insert(pick, PICKS - 1, p, piece);
+    return k;
+}
+
+// One frame, as log probabilities: of the picked pieces, for every text of its last piece once more (held), and of silence
+static void step(beam_t *s, const best_t *pick, int k, const float *held, float silence)
+{
     const int before = s->n;
     struct { float b, own; uint32_t done; } was[BEAMS];           // the texts as they came; done: a bit for every picked piece that is dealt with
     best_t list[BEAMS];
@@ -114,18 +110,18 @@ void beam_step(beam_t *s, const float *p)
     for (int a = 0; a < before; a++) {                            // the same text goes on: silence, or the last piece held
         text_t *t = &s->text[s->at[a]];
         was[a].b = t->b, was[a].own = t->own, was[a].done = 0;
-        t->b = t->own + p[blank], t->nb = t->last >= 0 ? t->nb + p[t->last] : NONE, t->own = add(t->b, t->nb);
+        t->b = t->own + silence, t->nb += held[a], t->own = add(t->b, t->nb);
         const float v = t->own + t->lm;
         if (v > best) best = v;
     }
     for (int j = 0; j < before; j++) {                            // or it comes once more, from the text without its last piece: the only way to it
         text_t *u = &s->text[s->at[j]];
         int i = 0, a = 0;
-        while (i < k && pick[i] != u->last) i++;
+        while (i < k && pick[i].what != u->last) i++;
         while (i < k && a < before && s->text[s->at[a]].id != u->from) a++;
         if (i < k && a < before) {
             const text_t *t = &s->text[s->at[a]];
-            const float v = (u->last == t->last ? was[a].b : was[a].own) + p[u->last];
+            const float v = (u->last == t->last ? was[a].b : was[a].own) + pick[i].value;
             if (!(v + t->lm < best - 12)) u->nb = add(u->nb, v), u->own = add(u->b, u->nb);
             was[a].done |= 1u << i;
         }
@@ -134,8 +130,8 @@ void beam_step(beam_t *s, const float *p)
     for (int a = 0; a < before; a++) {                            // one more piece
         text_t *t = &s->text[s->at[a]];
         for (int i = 0; i < k; i++) {
-            const int c = pick[i];
-            const float v = (c == t->last ? was[a].b : was[a].own) + p[c];
+            const int c = pick[i].what;
+            const float v = (c == t->last ? was[a].b : was[a].own) + pick[i].value;
             float lm = t->lm + s->bonus, sum = v + lm;            // the most that it can become: the language model only takes away
             if (v + t->lm < best - 12 || !fits(list, n, sum)) { if (c != t->last) break; continue; }
             if (was[a].done >> i & 1) continue;
@@ -167,6 +163,17 @@ void beam_step(beam_t *s, const float *p)
     s->n = n;
 }
 
+void beam_step(beam_t *s, const float *p)
+{
+    best_t pick[PICKS];
+    float held[BEAMS], top = p[s->blank];
+    int k = 0;
+    for (int c = 0; c < s->blank; c++) if (p[c] > top) top = p[c];
+    for (int c = 0; c < s->blank; c++) if (p[c] > top - 7) k = choose(pick, k, p[c], c);
+    for (int a = 0, c; a < s->n; a++) c = s->text[s->at[a]].last, held[a] = c < 0 ? 0 : p[c];
+    step(s, pick, k, held, p[s->blank]);
+}
+
 int beam_text(beam_t *s, uint16_t *out, int cap, float *own)
 {
     int j = 0, n = 0;
@@ -187,26 +194,35 @@ int beam_text(beam_t *s, uint16_t *out, int cap, float *own)
 
 int beam_run(const lm_t *m, const int8_t *y, int stride, int frames, int blank, int e, float weight, float bonus, uint16_t *out, int cap, void *(*get)(size_t), void (*put)(void *), float *sure)
 {
-    float *p = get(sizeof(float) * (blank + 1 + 256)), *ex = p + blank + 1;
-    beam_t *b = p ? beam_new(m, blank, 0, weight, bonus, get) : NULL;                    // the lists alone: under 3 KB, which fit into fast memory
+    float *ex = get(sizeof(float) * 256);
+    beam_t *b = ex ? beam_new(m, blank, 0, weight, bonus, get) : NULL;                   // the lists alone: under 3 KB, which fit into fast memory
     void *node = b ? get(sizeof b->node[0] * (frames * BEAMS + 1)) : NULL;               // up to 25 KB, and nobody reads them before the end
     int n = -1;
     if (node) {
         const float s = ldexpf(1, e);
         b->node = node;
         float quiet = 0, own;                                     // log probability of silence from the first frame to the last
+        int wide = 0;                                             // so many steps of the scores are 7 or more
+        while (wide < 255 && wide * s < 7) wide++;
         for (int v = -128; v < 128; v++) ex[v + 128] = expf(v * s);
-        for (int i = 0; i < frames; i++, y += stride) {
-            float sum = 0;
-            for (int k = 0; k <= blank; k++) sum += ex[y[k] + 128];
+        for (int i = 0; i < frames; i++, y += stride) {           // y * s - sum is a log probability. Few of the 513 are needed
+            best_t pick[PICKS];
+            float held[BEAMS], sum = 0;
+            int high = -128, k = 0;
+            for (int c = 0; c <= blank; c++) {
+                sum += ex[y[c] + 128];
+                if (y[c] > high) high = y[c];
+            }
             sum = logf(sum);
-            for (int k = 0; k <= blank; k++) p[k] = y[k] * s - sum;
-            quiet += p[blank];
-            beam_step(b, p);
+            const float top = high * s - sum, silence = y[blank] * s - sum;
+            for (int c = 0; c < blank; c++) if (y[c] >= high - wide && y[c] * s - sum > top - 7) k = choose(pick, k, y[c] * s - sum, c);
+            for (int a = 0, c; a < b->n; a++) c = b->text[b->at[a]].last, held[a] = c < 0 ? 0 : y[c] * s - sum;
+            quiet += silence;
+            step(b, pick, k, held, silence);
         }
         n = beam_text(b, out, cap, &own);
         if (sure) *sure = own - quiet;
     }
-    put(node), put(b), put(p);
+    put(node), put(b), put(ex);
     return n;
 }
