@@ -155,8 +155,10 @@ void stt_quantize(const float *feats, const stt_sums_t *sums, int exponent, int8
     for (int t = 0; t < T; t++, feats += MEL_N, q += MEL_N) {
         uint8_t again[MEL_N], *a = again;
         for (int m = 0; m < MEL_N; m++) {
-            const int b = (int)((feats[m] - mean[m]) * k[m] + 1026.0f), c = b >> 11;  // 1024: rounds. 2: beside a border the low 11 bits are 0 to 3
-            q[m] = c;                                                                 // (no overflow: nothing lies sqrt(T) deviations from its mean)
+            // 1024: rounds. 2: beside a border the low 11 bits are 0 to 3. That is from 2 steps below it to 2 above, or from 3 to 1 where b is negative,
+            // because (int) cuts towards 0. (No overflow: nothing lies sqrt(T) deviations from its mean)
+            const int b = (int)((feats[m] - mean[m]) * k[m] + 1026.0f), c = b >> 11;
+            q[m] = c;
             if (!(b & 0x7FC) || (unsigned)(c + 128) > 255) *a++ = m;
         }
         while (a > again) {

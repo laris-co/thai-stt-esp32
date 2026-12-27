@@ -28,8 +28,8 @@ static lm_t L;
 #define NEAR_MAX (34 * 1024)   // 10.5 s of sound are 132 frames in the last layers, 256 bytes each
 #endif
 
-// One block of PSRAM for all the big buffers, taken at the start (stt_room). The first layers need three buffers of a quarter megabyte at the same time,
-// and a heap that others use as well may have no such holes any more when somebody speaks.
+// One block of PSRAM for all the big buffers, taken at the start (stt_room). The first layers need more than half a megabyte at the same time, and a heap
+// that others use as well may have no such holes any more when somebody speaks.
 static struct { uint8_t *mem; size_t size; int k, frames; struct { size_t at, n; } b[24]; } A;
 
 static void *room_get(size_t n)                        // the first gap that is wide enough
@@ -65,7 +65,9 @@ void stt_free(void *p) { put(p); }
 
 int stt_room(int samples)
 {
-    const size_t T = stt_num_frames(samples), n = T * MEL + 3 * T * 256 + 48 * 1024;      // sound features, three buffers of 256 channels, small things
+    // The sound features, as bytes and as floats. Then the most that the network has at a time, in its second block: what goes into the block, what its layers
+    // work on, and half as much for its result; each with a few frames of room at both ends (mmrt.c)
+    const size_t T = stt_num_frames(samples), n = T * MEL * 5 + (T + 16) * 256 * 5 / 2 + 8 * 1024;
     if (!A.mem && (A.mem = heap_caps_aligned_alloc(16, n, MALLOC_CAP_SPIRAM))) A.size = n, A.frames = T;
     return A.mem ? (int)A.size : -1;
 }
@@ -187,6 +189,7 @@ int stt_feat(const int8_t *q, int T, stt_out_t *o)
 
 // The sound features of the one recording that is being made or was just made. They take a quarter of the network's time, but most of them can be
 // ready when the recording ends.
+// q: the bytes that the network gets, of a look at what there is so far, and in the end those of the whole recording.
 static struct { int8_t *q; float *f; int room; stt_sums_t s; } E;       // room for so many frames, 0: none taken
 
 void stt_begin(void) { memset(&E.s, 0, sizeof(E.s)); }
@@ -289,7 +292,7 @@ int stt_so_far(const int16_t *pcm, int n, stt_out_t *o, int (*enough)(void))
     const int T = stt_final_frames(n);
     const int64_t t = esp_timer_get_time();
     if (T < 16 || frames(pcm, n, T)) return -2;
-    stt_quantize(E.f, &E.s, M.tensors[M.hdr->input].exp, E.q);        // it goes on with E.f and E.s as they are, and E.q is free until it ends
+    stt_quantize(E.f, &E.s, M.tensors[M.hdr->input].exp, E.q);        // the recording goes on with E.f and E.s as they are, and needs E.q only when it ends
     o->mel_ms = (esp_timer_get_time() - t) / 1000.0f;
     over = enough;
     const int e = stt_feat(E.q, T, o);
