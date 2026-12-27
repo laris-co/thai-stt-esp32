@@ -6,12 +6,12 @@ Speak Thai, read it on the board. The whole recogniser runs on an ESP32: no serv
 
 | ![The words appear while somebody speaks](docs/listening.png) | ![The finished text](docs/text.png) |
 |---|---|
-| while you speak | one to three seconds later |
+| while you speak | about a second after the last word |
 
 | Board | Chip | Computing time | Text is final |
 |---|---|---|---|
-| [Freenove/LCDWiki ES3C28P](es3c28p/): 2.8" touch screen, microphone, loudspeaker | ESP32-S3, 16 MB flash, 8 MB PSRAM | 5 s of speech in 1.6 s | 2 to 2.6 s after the last word |
-| [ESP32-P4-EYE](p4-eye/): 1.5" screen, knob, microphone | ESP32-P4, 16 MB flash, 32 MB PSRAM | 5 s of speech in 0.6 s | 1 to 1.3 s after the last word |
+| [Freenove/LCDWiki ES3C28P](es3c28p/): 2.8" touch screen, microphone, loudspeaker | ESP32-S3, 16 MB flash, 8 MB PSRAM | 5 s of speech in 0.37 s | 0.9 s after the last word, now and then 2 s |
+| [ESP32-P4-EYE](p4-eye/): 1.5" screen, knob, microphone | ESP32-P4, 16 MB flash, 32 MB PSRAM | 5 s of speech in 0.23 s | 0.9 s after the last word, now and then 1.8 s |
 
 ## Try it on your computer first
 

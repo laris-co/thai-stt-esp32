@@ -3,6 +3,17 @@
 The recogniser of the finished boards (`components/thai_stt`, not a copy) on a chip that has nothing else to do. Five recordings run through it seven
 times each. A checksum of all scores tells whether a change kept the result the same bit for bit.
 
+Milliseconds from the end of a recording to its text on 28 December 2026, the middle of the seven runs; in brackets the day before, when the
+[work on speed](https://github.com/laris-co/thai-stt-esp32/issues/17) began:
+
+| recording | ESP32-S3 | ESP32-P4 |
+|---|---|---|
+| 2.3 s | 197 (505) | 119 (251) |
+| 4.6 s | 333 (773) | 208 (451) |
+| 10.3 s | 670 (1490) | 440 (1076) |
+| 4.6 s, with noise | 333 (778) | 208 (453) |
+| 10.3 s, with noise | 691 (1682) | 447 (1151) |
+
 This replaces what is on the board: bootloader, partition table and app. **Make a backup first** (`esptool read-flash 0 0x1000000 before.bin`) and write it
 back afterwards (`esptool write-flash 0 before.bin`).
 
@@ -76,5 +87,5 @@ One text on a chip that does nothing else repeats within a millisecond. In a fin
 
 ## The logs
 
-`logs/` holds what real boards said. `*-start*.log` are from commit 383883d (27 December 2026), before the
-[work on speed](https://github.com/laris-co/thai-stt-esp32/issues/17) began. `s3-soak.log` is the table above, `s3-many.log` has 150 runs of every recording.
+`logs/` holds what real boards said. `*-now.log` are the numbers at the top, `*-start*.log` those in brackets (commit 383883d, 27 December 2026).
+`s3-soak.log` is the table of the core's voltage, `s3-many.log` has 150 runs of every recording.

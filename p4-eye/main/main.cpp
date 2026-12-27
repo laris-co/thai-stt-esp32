@@ -54,6 +54,7 @@ static int s_model_room = 0, s_words_room = 0;
 static TaskHandle_t s_task;
 
 static void wake() { xTaskNotifyGive(s_task); }
+static void hurry(bool on) { vTaskPrioritySet(nullptr, on ? 6 : 2); }         // LVGL's task has rank 4
 bool screen_off() { return false; }
 
 // ---- what somebody has chosen ----
@@ -183,7 +184,7 @@ static void screen_start(int turned) {
   lv_obj_set_style_text_color(s_note, lv_color_white(), 0), lv_obj_set_style_text_align(s_note, LV_TEXT_ALIGN_CENTER, 0);
   lv_obj_set_style_pad_all(s_note, 10, 0), lv_obj_align(s_note, LV_ALIGN_CENTER, 0, 0), letters(s_note, 1), hide(s_note, true);
   s_note_timer = lv_timer_create([](lv_timer_t *t) { hide(s_note, true), lv_timer_pause(t); }, 1500, nullptr);
-  lv_timer_create([](lv_timer_t *) { tick(); }, 60, nullptr);
+  lv_timer_create([](lv_timer_t *) { static int k = 0; if (s_news || s_part || ++k % 4 == 0) tick(); }, 15, nullptr);     // every 60 ms, and at once when there are new words
   bsp_display_unlock();
 }
 
