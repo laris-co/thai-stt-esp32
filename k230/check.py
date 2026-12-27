@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""Is it the same recogniser as on the ESP32 boards? The programs for a K230 and for a Cortex-A53 run in QEMU, the one for this PC without.
+"""Is it the same recogniser as on the ESP32 boards? The programs for a K230, with vectors (riscv64) and in plain C (riscv64-c), and for a Cortex-A53 run in
+QEMU, the one for this PC without.
 
-  ./tools.sh ./check.py                  the five recordings of ../bench, whose checksums the boards have given, and the sentences of ../test/speech
+  ./tools.sh ./check.py                  the vector kernels by themselves (kernels.c), then the five recordings of ../bench, whose checksums the boards have
+                                         given, and the sentences of ../test/speech
   ./tools.sh ./check.py more [300]       so many sounds made out of those: louder, softer, cut, noisy, some without speech. Takes some minutes
   ./tools.sh ./check.py sound.wav ...    these
 
@@ -20,6 +22,7 @@ import sys
 import tempfile
 import wave
 from concurrent.futures import ThreadPoolExecutor
+from itertools import zip_longest
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE / "../tools"), str(HERE / "../bench")]
@@ -28,7 +31,8 @@ import pc  # noqa: E402
 
 MODEL = [str((HERE / "../model" / f).resolve()) for f in ("thai-stt.mmrt", "thai-stt.lm")]
 BOARDS = {"short": 0x64ACF06F, "middle": 0x30DB36CB, "long": 0xBCC78CC6, "middle-noise": 0xE2569F49, "long-noise": 0xE53B9CF4}  # ESP32-S3 and ESP32-P4 alike
-RUN = {"x86_64": [], "riscv64": ["qemu-riscv64", "-cpu", "thead-c908v"], "aarch64": ["qemu-aarch64", "-cpu", "cortex-a53"]}
+C908 = ["qemu-riscv64", "-cpu", "thead-c908v"]
+RUN = {"x86_64": [], "riscv64": C908, "riscv64-c": C908, "aarch64": ["qemu-aarch64", "-cpu", "cortex-a53"]}
 AT_ONCE = 6
 
 
@@ -96,21 +100,30 @@ def hear(target, files, *options):
         return [one for part in pool.map(some, [files[i : i + size] for i in range(0, len(files), size)]) for one in part]
 
 
+def network(its, mine):
+    """the first layer in which two programs differ, or None. With vectors the end of a block is one step: they say nothing of its scale and its addition"""
+    told = set(its[1])
+    layers = [b for b in mine[1] if b in told or b.split()[2] not in ("scale", "add")]
+    return next((f"{a}, the PC {b}" for a, b in zip_longest(its[1], layers) if a != b), None)
+
+
 def where(target, file, its, mine, folder):
     """how a program differs from the one for this PC, or None"""
-    if its == mine:
-        return None
     if its[0] != mine[0]:
         hear("x86_64", [file], "-f", folder)
         again = hear(target, [str(folder / f"{pathlib.Path(file).stem}.features")])[0]
-        return f"{its[0]}, the PC {mine[0]}. From the PC's features " + ("every layer is the same" if again[1:] == mine[1:] else "the network differs, too")
-    return next((f"{a}, the PC {b}" for a, b in zip(its[1], mine[1]) if a != b), f"the text alone, {its[3]}")
+        return f"{its[0]}, the PC {mine[0]}. From the PC's features " + (network(again, mine) or "every layer is the same")
+    return network(its, mine) or (None if its[2:] == mine[2:] else f"the text alone, {its[3]}")
 
 
 def main():
     what = sys.argv[1:]
     if what and what[0].startswith("-"):
         sys.exit(__doc__)
+    if not what:  # with registers of 128 bits, as in a K230, and with longer ones
+        for cpu in (C908, ["qemu-riscv64", "-cpu", "max,vlen=256"]):
+            if subprocess.run([*cpu, HERE / "build/riscv64/kernels"]).returncode:
+                sys.exit("the vector kernels do not compute what plain C does")
     with tempfile.TemporaryDirectory() as t:
         folder = pathlib.Path(t)
         many = what[:1] == ["more"]

@@ -8,6 +8,9 @@
 #include <string.h>
 
 #include "mmrt_ref.h"
+#ifdef MMRT_RVV
+#include "mmrt_rvv.h"  // in k230/
+#endif
 #ifdef MMRT_S3
 #include "mmrt_s3.h"
 #else
@@ -246,7 +249,7 @@ static int late(const mmrt_model_t *m, int i)
 }
 static int op_at(const mmrt_model_t *m, int p) { return late(m, p) ? p + 1 : late(m, p - 1) ? p - 1 : p; }
 
-#if defined(MMRT_S3) || defined(MMRT_C1)
+#if defined(MMRT_S3) || defined(MMRT_C1) || defined(MMRT_RVV)
 // A LUT op that is exactly ReLU at an unchanged exponent (vector max instead of a lookup).
 static int is_relu_lut(const mmrt_model_t *m, const mmrt_op_t *op)
 {
@@ -342,7 +345,7 @@ const int8_t *mmrt_run(mmrt_model_t *m, const int8_t *input, int T_in, int *T_ou
     for (int p = 0; p < n_ops; p++) {
         const int i = op_at(m, p);
         const mmrt_op_t *op = &m->ops[i];
-#if defined(MMRT_S3) || defined(MMRT_C1)
+#if defined(MMRT_S3) || defined(MMRT_C1) || defined(MMRT_RVV)
         // a block's tail (scale, residual add, ReLU) in one pass (the P4's: mmrt_port.c)
         if (!mmrt_use_ref && (op->kind == MMRT_MUL || op->kind == MMRT_ADD)) {
             const int8_t *a, *s, *r;
@@ -439,6 +442,9 @@ const int8_t *mmrt_run(mmrt_model_t *m, const int8_t *input, int T_in, int *T_ou
         }
         const int8_t *w = op->kind == MMRT_CONV1X1 || op->kind == MMRT_DWCONV || op->kind == MMRT_DWCONV2D
                               ? op_weights(m, i) : (const int8_t *)(m->blob + op->w_off);
+#ifdef MMRT_RVV  // the vector kernels, unless they decline (then what follows)
+        if (mmrt_use_ref || !mmrt_layer_rvv(m, i, x, Tx, w, y, Ty))
+#endif
         switch (op->kind) {
         case MMRT_DWCONV:
 #ifdef MMRT_S3
