@@ -2,8 +2,8 @@
 
 The recogniser of the ESP32 boards ([components/thai_stt](../components/thai_stt/), not a copy) as a program for Linux on the K230, the chip of the CanMV-K230
 boards. Its big processor is a XuanTie C908 with vector registers of 128 bits (RVV 1.0), and [mmrt_rvv.c](mmrt_rvv.c) has the inner loops of the network for
-them. The K230's AI unit (KPU) is not used. There was no board: everything here ran in QEMU on a PC. The same source also makes a program for a Cortex-A53, two
-of which are in Sipeed's MaixCAM2, in plain C.
+them. It does not use the K230's AI unit (KPU); [kpu/](kpu/) shows that the network fits there, too. There was no board: everything here ran in QEMU on a PC.
+The same source also makes a program for a Cortex-A53, two of which are in Sipeed's MaixCAM2, in plain C.
 
 ## Build it, run it
 
