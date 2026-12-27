@@ -54,15 +54,16 @@ static const int8_t *s_ends;                                 // where Thai words
 static const char *s_key, *s_open;                           // what to do with the key ("แตะจอ"), and what the state line says while the microphone is closed
 static int s_w = 0, s_h = 0, s_floor = 0;                    // the screen, and where the words must end: the strip, or the line that shows the loudness
 static int s_left = 0;                                       // px at the left of the state line that belong to somebody else: a button
-static lv_obj_t *s_root, *s_top, *s_line, *s_mic, *s_text, *s_bar, *s_numbers, *s_graph, *s_cover;
+static constexpr int ROWS = 16;                              // of words: more than any of the screens has room for
+static lv_obj_t *s_root, *s_top, *s_line, *s_mic, *s_row[ROWS], *s_bar, *s_numbers, *s_graph, *s_cover;
 static lv_chart_series_t *s_core[2];
 
 static void hide(lv_obj_t *o, bool yes) { yes ? lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN) : lv_obj_remove_flag(o, LV_OBJ_FLAG_HIDDEN); }
 
 // The display is drawn in bands of some rows, and LVGL leaves out every line whose box lies outside the band. The raised marks of Thai and the vowels
 // below stick out of that box, so they lost rows at the edge of a band. That is why the boxes are higher here; the lines keep their distance.
-static int above(int i) { return SIZES[i] / 5 + 1; }
-static int below(int i) { return SIZES[i] / 8; }
+static int above(int i) { return (SIZES[i] + 2) / 4; }
+static int below(int) { return 4; }
 static int high(int i) { return lv_font_get_line_height(s_font[i]) - above(i) - below(i); }
 static void letters(lv_obj_t *label, int i) {
   lv_obj_set_style_text_font(label, s_font[i], 0);
@@ -100,6 +101,18 @@ static std::string last(const std::string &t, int most) {
   return r;
 }
 
+// A label for every line: only a line that has changed is drawn again. All of them take the ES3C28P a tenth of a second.
+static void show_row(int k, const std::string &line, int i) {
+  static std::string had[ROWS];
+  static int size[ROWS];                                     // of the letters, from 1 on
+  if (line == had[k] && (line.empty() || size[k] == i + 1)) return;
+  if (size[k] != i + 1) {
+    size[k] = i + 1, letters(s_row[k], i);
+    lv_obj_set_y(s_row[k], TOP + k * high(i)), lv_obj_set_height(s_row[k], lv_font_get_line_height(s_font[i]));
+  }
+  had[k] = line, lv_label_set_text(s_row[k], line.c_str());
+}
+
 static std::string s_shown[2];
 static bool s_live = false;                                  // there are words on the screen of a recording that still goes on
 static void show_words(const std::string &s, const std::string &live = "") {      // the biggest letters with which it fits; of a very long text its end
@@ -108,8 +121,11 @@ static void show_words(const std::string &s, const std::string &live = "") {    
     const int fit = (s_floor - TOP - above(i)) / high(i);
     const std::string t = lines(s, live, s_font[i], s_w - 16);
     if (std::count(t.begin(), t.end(), '\n') >= fit && i < NSIZES - 1) continue;
-    letters(s_text, i);
-    lv_label_set_text(s_text, last(t, fit).c_str());
+    const std::string all = last(t, fit);
+    for (size_t k = 0, a = 0, b; k < ROWS; k++, a = b + 1) {
+      b = std::min(all.size(), all.find('\n', a));
+      show_row(k, a < b ? all.substr(a, b - a) : "", i);
+    }
     return;
   }
 }
@@ -122,10 +138,10 @@ static void layout() {                                       // at the start, an
   s_floor = s_h - BAR - (strip ? NUMBERS + GRAPH : 0);
   lv_obj_set_size(s_root, s_w, s_h), lv_obj_set_size(s_cover, s_w, s_h);
   lv_obj_set_size(s_top, s_w, TOP);
-  const int up = (TOP - lv_font_get_line_height(s_font[line_font()])) / 2 - 2;        // a little above the middle: a vowel may hang below the letters
+  const int up = (TOP - high(line_font())) / 2 - above(line_font());
   lv_obj_set_pos(s_line, s_left, up), lv_obj_set_size(s_line, s_w - s_left - SIGN, TOP - up), letters(s_line, line_font());
   lv_obj_set_pos(s_mic, s_w - SIGN, -4), lv_obj_set_size(s_mic, SIGN, TOP + 4);
-  lv_obj_set_pos(s_text, 8, TOP), lv_obj_set_size(s_text, s_w - 10, s_h - TOP);      // more than its lines need: LVGL cuts a label at its lower edge
+  for (lv_obj_t *o : s_row) lv_obj_set_width(o, s_w - 10);
   lv_obj_set_pos(s_graph, 0, s_floor + below(0)), lv_obj_set_size(s_graph, s_w, GRAPH - below(0));      // a vowel may hang below the last line
   lv_obj_set_pos(s_numbers, 0, s_floor + GRAPH), lv_obj_set_width(s_numbers, s_w);
   lv_obj_set_pos(s_bar, 0, s_h - BAR), lv_obj_set_size(s_bar, s_w, BAR);
@@ -162,7 +178,7 @@ static void usage() {                                        // while nothing is
   show_words(s_mute ? "ไมค์ปิดอยู่\n" + key + "\nเพื่อเปิด" : s_auto ? "พูดได้เลย\nหรือ" + key + "\nค้างไว้ตอนพูด" : key + "ค้าง\nแล้วพูด\nปล่อยเมื่อพูดจบ");
 }
 
-static void tick() {
+static void show() {
   static State was = LOADING;
   static bool first = true, sent = false, strip = true, shut = false, alone = true;
   static int ticks = 0;
@@ -235,6 +251,12 @@ static void tick() {
   first = false, was = now;
 }
 
+static void tick() {
+  const bool words = s_part || s_news;
+  show();
+  if (words) lv_refr_now(nullptr);                           // at once: LVGL's own turn may be 33 ms away
+}
+
 // For a picture that leaves the board: anybody may ask for one, and even the state line and the graph tell whether somebody is speaking right now.
 static void cover(bool on) { hide(s_cover, !on); }
 
@@ -274,8 +296,7 @@ static void screen(lv_obj_t *page, lv_font_t *const fonts[NSIZES], const int8_t 
   lv_obj_set_style_text_align(s_line, LV_TEXT_ALIGN_CENTER, 0);
   s_mic = label(s_top, 0);
   letters(s_mic, 1);
-  s_text = label(s_root, 0);
-  lv_label_set_recolor(s_text, true);
+  for (lv_obj_t *&o : s_row) o = label(s_root, 0), lv_label_set_recolor(o, true), lv_obj_set_x(o, 8);
   s_bar = make(lv_bar_create(s_root), 0x16343A);
   lv_obj_remove_flag(s_bar, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_set_style_bg_color(s_bar, lv_color_hex(0x2DD4BF), LV_PART_INDICATOR);
