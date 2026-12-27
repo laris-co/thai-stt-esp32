@@ -334,6 +334,113 @@ mmrt_s3_cb4_rows:
     retw
     .size   mmrt_s3_cb4_rows, .-mmrt_s3_cb4_rows
 
+// void mmrt_s3_cb4_pairs(uint32_t *pairs, const int8_t *levels)
+//
+// First half of the fast CB4 decoder: one group's levels ([16 lanes][16 levels] int8, 16-byte aligned) as four tables, one per
+// 32-bit word of a row of weights, looked up with a whole index byte b = high << 4 | low:
+//   pairs[q][b], as bytes: lane 4q at level low, lane 4q+1 at high, lane 4q+2 at low, lane 4q+3 at high
+// Each entry is one of 16 words that depend on `low` ORed with one of 16 that depend on `high`: 9 instructions per 16 entries.
+// pairs: 4 KB, 16-byte aligned, in internal RAM (the lookups have to be quick).
+    .align 4
+    .global mmrt_s3_cb4_pairs
+    .type   mmrt_s3_cb4_pairs, @function
+mmrt_s3_cb4_pairs:
+    entry   a1, 112             // 64 bytes at a1 for the words that depend on `high`, and room to read past them
+    movi    a4, 4
+    movi    a6, 16
+.Lcp_word:
+    ee.vld.128.ip q0, a3, 16    // lane 4q
+    ee.vld.128.ip q2, a3, 16    // lane 4q + 1
+    ee.vld.128.ip q1, a3, 16    // lane 4q + 2
+    ee.vld.128.ip q3, a3, 16    // lane 4q + 3
+    ee.zero.q   q4
+    ee.zero.q   q5
+    ee.zero.q   q6
+    ee.zero.q   q7
+    ee.vzip.8   q0, q4          // (lane 4q, 0) ...
+    ee.vzip.8   q1, q5
+    ee.vzip.8   q6, q2          // (0, lane 4q + 1) ...
+    ee.vzip.8   q7, q3
+    ee.vzip.16  q0, q1          // low 0..3, 4..7
+    ee.vzip.16  q4, q5          // low 8..11, 12..15
+    ee.vzip.16  q6, q7          // high 0..3, 4..7
+    ee.vzip.16  q2, q3          // high 8..11, 12..15
+    mov         a5, a1
+    ee.vst.128.ip q6, a5, 16
+    ee.vst.128.ip q7, a5, 16
+    ee.vst.128.ip q2, a5, 16
+    ee.vst.128.ip q3, a5, 16
+    mov         a5, a1
+    ee.vldbc.32.ip q2, a5, 4    // high 0
+    loop        a6, .Lcp_high
+    ee.orq      q6, q0, q2
+    ee.orq      q7, q1, q2
+    ee.vst.128.ip q6, a2, 16
+    ee.orq      q6, q4, q2
+    ee.vst.128.ip q7, a2, 16
+    ee.orq      q7, q5, q2
+    ee.vldbc.32.ip q2, a5, 4    // the next high
+    ee.vst.128.ip q6, a2, 16
+    ee.vst.128.ip q7, a2, 16
+.Lcp_high:
+    addi    a4, a4, -1
+    bnez    a4, .Lcp_word
+    retw
+    .size   mmrt_s3_cb4_pairs, .-mmrt_s3_cb4_pairs
+
+// void mmrt_s3_cb4_rows2(int8_t *dst, const uint8_t *idx, const uint32_t *pairs, int n2)
+//
+// Second half: 2 * n2 rows of 8 index bytes -> as many rows of 16 int8, with the tables of mmrt_s3_cb4_pairs. EE.LDXQ.32 loads
+// one word of a vector from as + 4 * (a 16-bit lane of another): eight of them take a row's eight bytes through the tables,
+// the even bytes into one register (their lanes are the low halves of its words), the odd ones into another (the high halves);
+// two ANDs and an OR make the row. 27 instructions for 32 weights, and none waits for the one before. dst and idx 16-byte aligned.
+    .align 4
+    .global mmrt_s3_cb4_rows2
+    .type   mmrt_s3_cb4_rows2, @function
+mmrt_s3_cb4_rows2:
+    entry   a1, 32
+    movi    a6, -1
+    extui   a6, a6, 0, 16
+    ee.movi.32.q q6, a6, 0      // q6: the low half of every word
+    ee.movi.32.q q6, a6, 1
+    ee.movi.32.q q6, a6, 2
+    ee.movi.32.q q6, a6, 3
+    ee.notq q7, q6              // q7: the high half
+    addmi   a7, a4, 1024        // the tables of words 1, 2 and 3
+    addmi   a8, a7, 1024
+    addmi   a9, a8, 1024
+    loopgtz a5, .Lcr_done
+    ee.vld.128.ip q0, a3, 16    // the index bytes of two rows
+    ee.zero.q   q1
+    ee.vzip.8   q0, q1          // as eight 16-bit numbers each
+    ee.ldxq.32  q2, q0, a4, 0, 0
+    ee.ldxq.32  q3, q0, a4, 0, 1
+    ee.ldxq.32  q2, q0, a7, 1, 2
+    ee.ldxq.32  q3, q0, a7, 1, 3
+    ee.ldxq.32  q2, q0, a8, 2, 4
+    ee.ldxq.32  q3, q0, a8, 2, 5
+    ee.ldxq.32  q2, q0, a9, 3, 6
+    ee.ldxq.32  q3, q0, a9, 3, 7
+    ee.ldxq.32  q4, q1, a4, 0, 0
+    ee.andq     q2, q2, q6
+    ee.ldxq.32  q5, q1, a4, 0, 1
+    ee.andq     q3, q3, q7
+    ee.ldxq.32  q4, q1, a7, 1, 2
+    ee.orq      q2, q2, q3
+    ee.ldxq.32  q5, q1, a7, 1, 3
+    ee.vst.128.ip q2, a2, 16
+    ee.ldxq.32  q4, q1, a8, 2, 4
+    ee.ldxq.32  q5, q1, a8, 2, 5
+    ee.ldxq.32  q4, q1, a9, 3, 6
+    ee.ldxq.32  q5, q1, a9, 3, 7
+    ee.andq     q4, q4, q6
+    ee.andq     q5, q5, q7
+    ee.orq      q4, q4, q5
+    ee.vst.128.ip q4, a2, 16
+.Lcr_done:
+    retw
+    .size   mmrt_s3_cb4_rows2, .-mmrt_s3_cb4_rows2
+
 // void mmrt_s3_dw2d_px(int8_t *y, const int8_t *x, const int8_t *w, const mmrt_s3_dw2d_t *a)
 //
 // One output pixel of a 2-D depthwise conv, all channel groups: mmrt_s3_dw_row with an outer
