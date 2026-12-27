@@ -49,6 +49,31 @@ most 10.3 s, or `/dev/stdin`. The first lines of [main.c](main.c) say what `-t`,
   numbers among them, against the engine's plain C. No difference with registers of 128, 256, 512 and 1024 bits. This test runs every line of `mmrt_rvv.c`, and
   it noticed 46 of 47 mistakes that were put into copies of it on purpose. (The one left: a bias of 32767 taken for 32766.)
 
+## On the K230's own Linux, in an emulator
+
+[linux/linux.sh](linux/linux.sh) boots the Linux that the maker publishes for the Lushan Pi, a board with a K230
+([k230_linux_sdk](https://github.com/kendryte/k230_linux_sdk) v1.6), as a whole machine in QEMU, with our programs in it:
+
+```sh
+docker build -t thai-stt-k230-system linux      # QEMU 11.1.4 for whole machines, some minutes, once
+linux/linux.sh                                  # after ./tools.sh ./build.sh. Loads 121 MB from the maker, once, and takes some 5 minutes
+```
+
+| machine in QEMU | from the maker | program | the five sentences of [test/speech](../test/speech/) |
+|---|---|---|---|
+| `k230`: the small core, no vectors | the kernel, Linux 6.6.36 | plain C | checksums as on the ESP32 boards, texts as on the PC |
+| the same | the same | with vectors | none: "Illegal instruction", as it must be on this core |
+| `virt`: a C908 with vectors | the whole card, with Python 3.13.3 | both, started from Python | all the same |
+| the same | the same | with vectors, eight at a time on one core, 24 runs | all the same |
+
+- One core for eight: some 60,000 to 70,000 times in a run of the script the kernel took it away from a program in the middle of its work. In a trace, 96 % of the timer's
+  interrupts in our program hit the functions with the vector loops. As a counter-test, a copy of the kernel that does not bring the vector registers back: none
+  of eight was right and two of them crashed, while plain C stayed right. With the maker's kernel all eight were right.
+- Memory: 12.0 MB at most in plain C, 22.5 MB with vectors. In both, 10.5 MB are the two files of the model, which several programs at once share.
+- The maker's shell and Python use vectors themselves: they do not run on the small core.
+- **What this does not show:** any time. The board's own start: QEMU brings its own OpenSBI, and the maker's U-Boot stops in it. The vectors in QEMU's `k230`:
+  that has no big core, so they ran in `virt`, whose devices are not the K230's. The KPU, a microphone, Wi-Fi. And no board has tried it.
+
 ## Instructions
 
 QEMU counts them for us with [count.c](count.c): all of them, exactly, the same number in every run. **They are not a time.**
@@ -95,6 +120,6 @@ QEMU counts them for us with [count.c](count.c): all of them, exactly, the same 
 ## What is not known
 
 - How long anything really takes on a K230 or a MaixCAM2.
-- Whether the programs start on the boards' own Linux. They need Linux 4.15 or newer, and one that lets programs use the vectors. No board has tried.
+- Whether a board does what the emulator does. The programs need Linux 4.15 or newer, and one that lets programs use the vectors, like the maker's 6.6.36.
 - Anything with a microphone. `/dev/stdin` was tried with a file.
-- Python: whether MicroPython on a CanMV board can call this code.
+- Whether MicroPython on a CanMV board can call this code.
