@@ -180,7 +180,8 @@ is less than a hundredth of the sound's own length.
 
 Nobody has written it yet. What it would have to do:
 
-1. The sound features on the processor: `stt_mel()`, as now. Then fill them up to the length of the file, as `stt_fill_quant()` does it.
+1. The sound features on the processor: `stt_mel()`, as now. Then fill them up to the length of the file: the same sound again and again, 16
+   frames of zeros in between.
 2. Give them to the KPU, divided by 8, as 32-bit floating-point numbers: `[1, 80, 1, 1031]` for 10.3 s, `[1, 80, 1, 501]` for 5 s.
 3. It gives back `[1, 513, 1, 129]` or `[1, 513, 1, 63]`: 513 scores for every 80 ms. Times 2 they are what our search works with, on the processor.
 

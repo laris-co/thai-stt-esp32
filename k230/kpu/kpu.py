@@ -73,7 +73,7 @@ def scores(name):
 
 
 def filled(f, frames):
-    """a short recording once more, and again, with 16 empty frames in between, as stt_fill_quant() does it: silence would pull down every mean over time"""
+    """a short recording once more, and again, with 16 empty frames in between: silence would pull down every mean over time"""
     if len(f) == frames:
         return f
     return np.tile(np.concatenate([f, np.zeros((16, 80), np.int8)]), (frames // (len(f) + 16) + 1, 1))[:frames]
