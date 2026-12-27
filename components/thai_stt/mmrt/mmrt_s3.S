@@ -279,8 +279,8 @@ mmrt_s3_dw_row:
 // void mmrt_s3_dw_tile(int8_t *y, const int8_t *x, const int8_t *w, const mmrt_s3_dwt_t *a)
 //
 // The same for several frames that all have nk taps (1 to 41), without a loop over them: a jump into a row of 40 taps.
-// A tap takes three cycles, for the multiplication waits for the row just loaded. Loading every row one tap earlier saves that cycle. But then the core does
-// a load and 16 multiplications in every cycle, and that has the least margin of all (see mmrt_s3_voltage).
+// A tap takes three cycles, for the multiplication waits for the row just loaded. Loading every row one tap earlier would save that cycle, three hundredths of
+// the network's time. But such a loop gave the most wrong results of all at the voltage that ESP-IDF sets (see mmrt_s3_voltage).
 //   a: nk, C (row stride), groups, K16, shift, frames, x_step (bytes from the end of one frame's rows to the next: (stride - 1) * C),
 //      r0, r1 (a byte four times each: r0 * r1 = 2^(shift-1), the rounding)
     .align 4

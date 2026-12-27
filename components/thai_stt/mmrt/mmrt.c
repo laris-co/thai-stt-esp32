@@ -370,15 +370,15 @@ static int pass_sums(int T, int N) { return N <= 640; }
 // its half for itself, nothing is moved and no second buffer comes and goes through the cache, and a layer starts where the one before
 // ended: what it needs first is still there.
 
-// Can the depthwise layer at place p and the 1x1 after it do that? q, or 0
-static int over_itself(const mmrt_model_t *m, const int *last, int p, int n_ops)
+// Can the depthwise layer at place p and the 1x1 after it do that with tensor x, which they have to read? q, or 0
+static int over_itself(const mmrt_model_t *m, const int *last, int p, int n_ops, int x)
 {
     if (p + 1 >= n_ops) return 0;
     const int i = op_at(m, p);
     const mmrt_op_t *d = &m->ops[i], *w = d + 1;
     return d->kind == MMRT_DWCONV && op_at(m, p + 1) == i + 1 && w->kind == MMRT_CONV1X1 && w->in0 == d->out && last[d->out] == p + 1 &&
-           d->in0 != m->hdr->input && last[d->in0] == p && d->stride == 1 && w->stride == 1 && d->K % 2 && d->pad == d->K / 2 &&
-           m->tensors[d->in0].channels == m->tensors[w->out].channels ? d->pad : 0;
+           d->in0 == x && x != (int)m->hdr->input && last[x] == p && d->stride == 1 && w->stride == 1 && d->K % 2 && d->pad == d->K / 2 &&
+           m->tensors[x].channels == m->tensors[w->out].channels ? d->pad : 0;
 }
 
 // Frames to leave free on both sides of a tensor that is made at place p, for all the layers up to the next stride: with the same size
@@ -393,6 +393,16 @@ static int room_after(const mmrt_model_t *m, int p, int n_ops)
         if (op->K / 2 > q) q = op->K / 2;
     }
     return q;
+}
+
+// A layer whose input somebody else still wants makes a new buffer. If an odd number of layers then work over themselves in it, the last one would have no
+// partner and need a third buffer. So the new one, x, gets its gap from the start: as wide as the first of them, at place p, needs it, or 0
+static int gap_from_start(const mmrt_model_t *m, const int *last, int p, int n_ops, int x)
+{
+    int n = 0;
+    const int q = over_itself(m, last, p, n_ops, x);
+    for (; over_itself(m, last, p, n_ops, x); p += 2, n++) x = m->ops[op_at(m, p + 1)].out;
+    return n % 2 ? q : 0;
 }
 
 // Closes a tensor's gap, for a layer that cannot read it as it is
@@ -475,7 +485,9 @@ const int8_t *mmrt_run(mmrt_model_t *m, const int8_t *input, int T_in, int *T_ou
             int shift;
             uint16_t out, other;
             int span = match_tail(m, last, p + join, n_ops, &a, &s, &r, &shift, &out, &other);
-            if (join && (span < 2 || other != op->out || last[op->out] != p + span - 1)) span = 0;
+            // the 1x1 is not there yet: only the sum may need it
+            if (join && (span < 2 || other != op->out || last[op->out] != p + span - 1 || first->in0 == op->out ||
+                         (first->kind == MMRT_MUL && first->in1 == op->out))) span = 0;
             if (span) {
                 const int T = m->T[first->in0], C = m->tensors[first->in0].channels;
                 // in place, where nobody else wants what goes in: one buffer less to fetch and to write back
@@ -525,9 +537,11 @@ const int8_t *mmrt_run(mmrt_model_t *m, const int8_t *input, int T_in, int *T_ou
             const mmrt_op_t *pw = &m->ops[i + 1];
             const int N = m->tensors[pw->out].channels, T = conv_out_len(m->T[op->in0], op->K, op->stride, op->pad);
             // over its own input, if the layer after it can do so too; that one then puts the frames right again
-            const int back = m->gap[op->in0], q = over_itself(m, last, p, n_ops), q2 = over_itself(m, last, p + 2, n_ops);
+            const int back = m->gap[op->in0], q = over_itself(m, last, p, n_ops, op->in0), q2 = over_itself(m, last, p + 2, n_ops, pw->out);
             const int out = !back && T >= 4 && q && q <= m->room[op->in0] && q2 && q2 <= q ? q : 0;
             int room = back || out ? m->room[op->in0] : room_after(m, p + 2, n_ops);
+            int gap = back || out || T < 4 ? out : gap_from_start(m, last, p + 2, n_ops, pw->out);
+            if (gap > room) gap = 0;
             int8_t *mem = back || out ? m->buf[op->in0] : (int8_t *)alloc((size_t)(T + 2 * room) * N);
             if (!mem) {
                 free(last);
@@ -539,12 +553,12 @@ const int8_t *mmrt_run(mmrt_model_t *m, const int8_t *input, int T_in, int *T_ou
             if (mean && (mean->kind != MMRT_MEAN || mean->in0 != pw->out || !pass_sums(T, N))) mean = NULL;
             int8_t *avg = mean ? (int8_t *)alloc((size_t)N) : NULL;
             look_ahead(m, p + 2, n_ops);
-            if (pass_dw_pw(m, i, y, out, T, avg != NULL)) {
+            if (pass_dw_pw(m, i, y, gap, T, avg != NULL)) {
                 if (back || out) m->buf[op->in0] = NULL;
                 keep(m, pw->out, mem, y, T);
                 m->room[pw->out] = room;
-                m->gap[pw->out] = out;
-                if (mmrt_trace) mmrt_trace(i + 1, pw, out ? NULL : y, T, N);
+                m->gap[pw->out] = gap;
+                if (mmrt_trace) mmrt_trace(i + 1, pw, gap ? NULL : y, T, N);
                 if (last[op->in0] <= p + 1 && op->in0 != h->input && m->buf[op->in0]) {
                     release(m->buf[op->in0]);
                     m->buf[op->in0] = NULL;

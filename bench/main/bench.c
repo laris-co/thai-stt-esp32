@@ -54,6 +54,25 @@ static void *copy(const char *name, size_t *size)            // a whole partitio
     return m;
 }
 
+#ifdef WRITES
+// A finished app writes its settings into the flash now and then. The chip stops both cores and their cache for that, wherever they are, also while the cache
+// fetches something ahead. Here it happens all the time: 64 bytes, then the next ones, right away or a little later
+static volatile unsigned s_writes, s_lost;
+static void writes(void *unused)
+{
+    const esp_partition_t *p = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_NVS, NULL);
+    uint32_t r = 1, in[16], out[16];
+    for (uint32_t at = 0;; at = (at + sizeof(in)) % p->size) {
+        if (at % 4096 == 0) esp_partition_erase_range(p, at, 4096);
+        for (int i = 0; i < 16; i++) in[i] = r = r * 1103515245 + 12345;
+        esp_partition_write(p, at, in, sizeof(in));
+        esp_partition_read(p, at, out, sizeof(out));
+        s_writes++, s_lost += memcmp(in, out, sizeof(in)) != 0;
+        if (r >> 16 & 1) vTaskDelay(1);
+    }
+}
+#endif
+
 #ifdef CONFIG_IDF_TARGET_ESP32S3
 // The two halves of the weights in two blocks of the chip's memory, as thai_stt.cpp does it
 static const uint8_t *weights;
@@ -143,6 +162,9 @@ static void bench(void *unused)
     every_length();
 #else
     static stt_out_t o;
+#ifdef WRITES
+    xTaskCreatePinnedToCore(writes, "writes", 3072, NULL, 5, NULL, 0);
+#endif
     for (int run = -1; run < RUNS; run++) for (int i = 0; i < n; i++) {                 // run -1 warms up: the P4 unpacks its weights then
         memcpy(pcm, (const uint8_t *) clips + c[i].at, c[i].samples * 2);
         vTaskDelay(2);
@@ -167,6 +189,9 @@ static void bench(void *unused)
         printf("\n");
 #endif
     }
+#ifdef WRITES
+    printf("BENCH %u times 64 bytes went into the flash meanwhile, %u of them came back wrong\n", s_writes, s_lost);
+#endif
 #endif
     printf("BENCH DONE, least free %u KB inside, %u KB PSRAM, stack left %u\n", (unsigned) heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL) / 1024,
            (unsigned) heap_caps_get_minimum_free_size(MALLOC_CAP_SPIRAM) / 1024, (unsigned) uxTaskGetStackHighWaterMark(NULL));

@@ -271,7 +271,12 @@ static void wload(int8_t *dst, const int8_t *w, int wfmt, int C, int g0, int ng,
 {
     const size_t gb = mmrt_wgroup_bytes(C, wfmt);
     const uint8_t *src = (const uint8_t *)w + (size_t)g0 * gb;
-    if (wfmt != MMRT_W_CB4 || C % 2 || (((uintptr_t)src | (uintptr_t)dst) & 15)) {
+#ifdef MMRT_S3_HEAP_BUFFERS
+    const int tiles = s_tile != NULL;                        // the heap may have had no place for them
+#else
+    const int tiles = 1;
+#endif
+    if (wfmt != MMRT_W_CB4 || C % 2 || !tiles || (((uintptr_t)src | (uintptr_t)dst) & 15)) {
         mmrt_wload(dst, w, wfmt, C, g0, ng);
         return;
     }
@@ -349,7 +354,10 @@ static void pack_bias(const int32_t *bias, int N, uint8_t *dst, int round)
 {
     for (int n = 0; n < N; n += 8, dst += 32) {
         uint32_t v[8];
-        for (int i = 0; i < 8; i++) v[i] = (uint32_t)((bias ? bias[n + i] : 0) + round) & 0xfffff;
+        for (int i = 0; i < 8; i++) {
+            const int32_t b = (bias ? bias[n + i] : 0) + round;
+            v[i] = (uint32_t)(b < 1 << 19 ? b : (1 << 19) - 1) & 0xfffff;    // (the exporter's largest one has no room for the rounding)
+        }
         const uint32_t half[8] = {v[0] | v[1] << 20, v[1] >> 12 | v[2] << 8 | v[3] << 28, v[3] >> 4 | v[4] << 16,
                                   v[4] >> 16 | v[5] << 4 | v[6] << 24, v[6] >> 8 | v[7] << 12};
         memcpy(dst, half, 32);
@@ -560,6 +568,7 @@ static void fused_part(void *arg, int part)
         for (int k = 0; k < (all ? 1 : 2); k++) {
             const int half = k ? !core : core, g0 = half && !all ? j->aA.groups : 0, ng = all ? N / 16 : half ? j->aB.groups : j->aA.groups;
             if (k && !both) xSemaphoreTake(s_half[!core], portMAX_DELAY), both = 1;
+            if (!ng) continue;                               // 16 outputs: one half has none
             const int some = all ? 1 : 2;                    // frames between two looks at what the cache could fetch
             mmrt_s3_c1b_t a = {s_bias_q + g0 * 64, ng, j->aA.shift, j->aA.relu ? 0 : 0x80808080u, some, in_step, N - ng * 16,
                                j->wA + g0 * BEAT_ROWS, j->wB + g0 * BEAT_ROWS};
