@@ -47,7 +47,7 @@ most 10.3 s, or `/dev/stdin`. The first lines of [main.c](main.c) say what `-t`,
   features.
 - The vector loops by themselves ([kernels.c](kernels.c)): thousands of layers with random sizes, shifts, numbers and addresses, the largest and the smallest
   numbers among them, against the engine's plain C. No difference with registers of 128, 256, 512 and 1024 bits. This test runs every line of `mmrt_rvv.c`, and
-  it noticed each of 18 mistakes that were put into copies of it on purpose.
+  it noticed 46 of 47 mistakes that were put into copies of it on purpose. (The one left: a bias of 32767 taken for 32766.)
 
 ## Instructions
 
@@ -69,8 +69,8 @@ QEMU counts them for us with [count.c](count.c): all of them, exactly, the same 
 - For 16 multiplications, in `middle`: 1x1 layers 34.7 in plain C and 1.4 with vectors, depthwise layers 87.6 and 2.3.
 - The first sound of a program pays for unpacking the weights of the 1x1 layers, 15.5 million. The same sound again takes 138.9 in all.
 - gcc does not find this by itself: with `-march=rv64gcv_zba_zbb_zbs` plain C takes 3108.4, more than without vectors.
-- [mmrt.c](../components/thai_stt/mmrt/mmrt.c) calls these loops in four places, all behind `MMRT_RVV`. Only [build.sh](build.sh) defines that: the programs for
-  the ESP32 stay as they are.
+- [mmrt.c](../components/thai_stt/mmrt/mmrt.c) was changed in four places for these loops, all behind `MMRT_RVV`. Only [build.sh](build.sh) defines that: the
+  programs for the ESP32 stay as they are.
 
 ## How long would that take? An estimate
 

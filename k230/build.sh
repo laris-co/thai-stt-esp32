@@ -18,8 +18,9 @@ build x86_64 gcc
 # Only this file is compiled for the vectors: with them, gcc makes more instructions of all the rest than without
 riscv64-linux-gnu-gcc -march=rv64gcv_zba_zbb_zbs -O3 -Wall -DMMRT_RVV -I "$mmrt" -c -o build/riscv64/mmrt_rvv.o mmrt_rvv.c
 build riscv64 riscv64-linux-gnu-gcc "$c908" -DMMRT_RVV build/riscv64/mmrt_rvv.o
-riscv64-linux-gnu-gcc "$c908" -O3 -Wall -static -DMMRT_RVV -I . -I "$mmrt" -o build/riscv64/kernels kernels.c build/riscv64/mmrt_rvv.o \
-  "$mmrt"/{mmrt,mmrt_ref,mmrt_port}.c -lm
+# --wrap: this test puts the memory that the vectors ask for next to memory that nobody may touch
+riscv64-linux-gnu-gcc "$c908" -O3 -Wall -static -DMMRT_RVV -I . -I "$mmrt" -Wl,--wrap=aligned_alloc,--wrap=free -o build/riscv64/kernels kernels.c \
+  build/riscv64/mmrt_rvv.o "$mmrt"/{mmrt,mmrt_ref,mmrt_port}.c -lm
 # shellcheck disable=SC2046
 gcc -O2 -Wall -shared -fPIC $(pkg-config --cflags glib-2.0) -I /opt/qemu/include -o build/count.so count.c
 ls -l build/*/thai-stt build/riscv64/kernels build/count.so

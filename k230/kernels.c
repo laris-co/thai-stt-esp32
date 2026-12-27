@@ -14,7 +14,7 @@
 #include "mmrt_ref.h"
 #include "mmrt_rvv.h"
 
-enum { ROOM = 1 << 20, PAGE = 4096, X = 0, Y, S, R, WEIGHTS, BIAS, SLOTS };
+enum { ROOM = 1 << 20, PAGE = 4096, X = 0, Y, S, R, WEIGHTS, BIAS, OWN, SLOTS };
 static int8_t want[ROOM], half[ROOM], *from[SLOTS], *to[SLOTS];
 static int bad;
 
@@ -36,6 +36,21 @@ static int8_t *place(int slot, size_t n)                       // for n bytes, a
     }
     const int off = rnd() & 1 ? 0 : rnd() % 64 & (slot == BIAS ? ~3 : ~0);
     return rnd() & 1 ? from[slot] + off : to[slot] - n - off;
+}
+
+// The memory that the kernels ask for is such a slot as well, one piece at a time, with what the layers before have left in it. The linker sends them here,
+// see build.sh
+void __real_free(void *p);
+static void *own;
+void *__wrap_aligned_alloc(size_t align, size_t n)
+{
+    if (own) puts("  more than one piece of memory, or one that was not given back"), exit(2);
+    return own = (void *)((uintptr_t)place(OWN, n) & -align);
+}
+void __wrap_free(void *p)
+{
+    if (p && p == own) own = NULL;
+    else __real_free(p);
 }
 
 static void fill(int8_t *p, size_t n)
@@ -69,10 +84,10 @@ static int vectors(int C, int N, const int8_t *x, int T_in, const int8_t *w, con
     return free(m.wdec), done;
 }
 
-static void squares(int8_t *p, int n, int sum)                 // n numbers whose squares add up to sum, if there is room for it
+static void squares(int8_t *p, int n, int sum, int largest)    // n numbers whose squares add up to sum, if there is room for it
 {
     for (int i = 0; i < n; i++) {
-        const int left = n - i, most = MIN(127, (int)sqrt(sum)), v = left > 12 ? MIN(most, (int)(rnd() % (2 + (int)sqrt(3.0 * sum / left)))) : most;
+        const int left = n - i, most = MIN(largest, (int)sqrt(sum)), v = left > 12 ? MIN(most, (int)(rnd() % (2 + (int)sqrt(3.0 * sum / left)))) : most;
         sum -= v * v, p[i] = v;
     }
 }
@@ -92,17 +107,18 @@ static void one_by_one(void)
         bias[j] = big == 0 ? 0 : big == 1 ? v % 30000 : big == 2 ? v >> 12 : edge;
     }
     fill(x, in), fill(w, bytes);
-    if (kind == 2) {                                           // all outputs have the same weights but for the signs, and each frame is like one of them: then
-        int8_t like[640];                                      // that one's sum is the sum of the squares, which is as large as a sum can be
-        const int first = rnd() & 1 ? (C + 63) / 64 / 2 * 64 : 0, sum = 1000 + rnd() % 31768, left = 32767 - sum + (int)(rnd() % 5) - 2;
-        squares(like, first, 32767 + (int)(rnd() % 5) - 2), squares(like + first, C - first, sum);            // the first half of the inputs by itself, or all
+    if (kind == 2) {                                           // all outputs have the same weights but for the signs, and each frame is like one of them, or
+        int8_t like[640];                                      // half of it: then that one's sum is as large as the squares of both allow
+        const int first = rnd() & 1 ? (C + 63) / 64 / 2 * 64 : 0, sum = 1000 + rnd() % 31768, left = 32767 - sum + (int)(rnd() % 5) - 2, by = upto(2);
+        // The sum of the first half of the inputs is at the border by itself, or that of all
+        squares(like, first, (32767 + (int)(rnd() % 5) - 2) / by, 127 / by), squares(like + first, C - first, sum / by, 127 / by);
         for (int j = 0; j < N; j++) {
             bias[j] = rnd() & 1 ? left : -left;
-            for (int c = 0; c < C; c++) w[((size_t)(j / 16) * C + c) * 16 + j % 16] = rnd() & 1 ? like[c] : -like[c];
+            for (int c = 0; c < C; c++) w[((size_t)(j / 16) * C + c) * 16 + j % 16] = rnd() & 1 ? by * like[c] : -by * like[c];
         }
         for (int t = 0; t < T; t++) {
             const int j = rnd() % N, sign = rnd() & 1 ? 1 : -1, turn = rnd() & 1 ? first : 0;
-            for (int c = 0; c < C; c++) x[t * wide + c] = (c < turn ? -sign : sign) * w[((size_t)(j / 16) * C + c) * 16 + j % 16];
+            for (int c = 0; c < C; c++) x[t * wide + c] = (c < turn ? -sign : sign) * w[((size_t)(j / 16) * C + c) * 16 + j % 16] / by;
         }
     }
     mmrt_wload(plain, w, op.wfmt, C, 0, N / 16);
@@ -117,7 +133,7 @@ static void one_by_one(void)
 static void depthwise(void)
 {
     const int C = 16 * upto(rnd() % 8 ? 12 : 40), K = upto(rnd() % 16 ? 45 : 255), stride = upto(3), border = rnd() % 3 == 0;
-    const int pad = rnd() % 3 ? (K - 1) / 2 : (int)(rnd() % MIN(K, 128));
+    const int how = rnd() % 8, pad = how > 2 ? (K - 1) / 2 : how ? (int)(rnd() % MIN(K, 128)) : -(int)(rnd() % 9);
     const int T_in = MAX(K - 2 * pad, 1) + rnd() % MIN(80, 1 + 400000 / (C * K)), T = (T_in + 2 * pad - K) / stride + 1;
     op = (mmrt_op_t){.kind = MMRT_DWCONV, .relu = rnd() & 1, .K = K, .stride = stride, .pad = pad, .shift = rnd() % 16};
     int8_t *x = place(X, (size_t)T_in * C), *y = place(Y, (size_t)T * C), *w = place(WEIGHTS, (size_t)C * K);

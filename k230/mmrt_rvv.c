@@ -370,7 +370,7 @@ static int depthwise(const int8_t *x, int T_in, int C, const int8_t *w, int K, i
         int8_t hi[LINE], lo[LINE];
         int pieces[LINE / W];
         vint8m4_t most = V(vmv_v_x_i8m4)(0, n), least_in = most;
-        for (int r = pad; r < MIN(rows, pad + T_in); r++) {
+        for (int r = MAX(pad, 0); r < MIN(rows, pad + T_in); r++) {            // a pad below 0 leaves frames out at both ends
             const vint8m4_t v = V(vle8_v_i8m4)(x + (size_t)(r - pad) * C + c, n);
             most = V(vmax)(most, v, n), least_in = V(vmin)(least_in, v, n);
             V(vse8)(in + (size_t)r * LINE, v, n);
