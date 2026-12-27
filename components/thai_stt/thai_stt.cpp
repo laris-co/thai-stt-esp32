@@ -149,6 +149,7 @@ void ThaiStt::start(int early_ms) { s_early = early_ms * (RATE / 1000), s_want =
 void ThaiStt::stop() { s_want = false; }
 void ThaiStt::hands_free(bool on) { s_auto = on; }
 bool ThaiStt::hands_free() const { return s_auto; }
+void ThaiStt::patience(int ms) { s_patience = ms; }
 void ThaiStt::mute(bool on) { s_mute = on; }
 bool ThaiStt::mute() const { return s_mute; }
 void ThaiStt::dark(bool off, bool dim) {

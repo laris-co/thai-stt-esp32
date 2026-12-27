@@ -45,6 +45,9 @@ Both write the models along with the app, 10.5 MB. Whatever was on the board bef
 It listens by itself: just speak. It stops when you stop. What you say within 3 seconds goes on behind the last text, for as long as you like; or let every new
 sentence clear the screen.
 
+A sentence has ended when nobody has spoken for 0.9 s. With `patience: 0.7s` under `thai_stt:` (P4-EYE: `patience` in [main.cpp](p4-eye/main/main.cpp)) its text
+is there up to 0.2 s sooner. But then a sentence with a rest in it comes as two texts a little more often: of 340 recordings from daily use 1 more, at `0.6s` 2 more.
+
 | | ES3C28P | P4-EYE |
 |---|---|---|
 | Speak in a loud room: only what is said meanwhile counts | hold a finger on the screen | hold the knob |
