@@ -44,6 +44,7 @@ static constexpr int TAP = 15, SOUNDS = 5, SENTENCE = 10;                  // pi
 static constexpr int FRAME = RATE * 8 / 100;                               // the network gives one answer for so many samples
 static constexpr int LONG = 6 * RATE, REST = 5;                            // from here on a rest of so many frames (80 ms) is the place for a cut
 static constexpr float SURE = 0.8f;                                        // a text less than e^0.8 = 2.2 times likelier than silence is nothing that anybody said
+static constexpr float CERTAIN = 5;                                        // and one that is e^5 = 150 times likelier was said: nobody has to wait for a second look at it
 static constexpr float STEADY = 3.0f;                                      // dB: a voice whose colour changes less than that in 80 ms hardly says a word (stt_moves),
 static constexpr int CLEAR = 12;                                           // if it is so many dB above the room: a softer one loses its colour in the noise
 static constexpr int SAME = 3 * RATE;                                      // a text that begins so soon after the last one goes on with it
@@ -203,6 +204,7 @@ static void feed(const int16_t *x, int n) {
 
 // ---- from the recogniser's task only, whenever it was woken: true when s_out holds the text of a whole recording ----
 static int s_turn = 0, s_look = 0;                           // the recording that this task works on; how much of it the look now goes over
+static int s_told = 0;                                       // how much of it the last finished look went over, if its text is CERTAIN; otherwise 0
 static bool s_spoilt = false;                                // the last look was given up for a better one: this one may finish
 
 static bool calm(int n) {                                    // somebody has stopped speaking well before the end of the first n samples. In a loud room that takes longer to tell
@@ -213,7 +215,8 @@ static int enough() {                                        // asked between tw
   if (s_number != s_turn) return 1;
   const State state = s_state;
   if (state == LISTENING) return !s_spoilt && !calm(s_look) && calm(s_fill);     // somebody has just stopped speaking: the next look has it all
-  return state != THINKING || !whole(s_look);                // it has ended: a look at all that was said will do
+  // It has ended: the first look at all that was said will do. Later ones are there for OVER and SILENT: the same words, and more of the silence after them
+  return state != THINKING || !whole(s_look) || whole(s_told);
 }
 
 // A chair, a cough, a hum begin a recording too, and now and then the network finds a word in it that nobody said. Two things tell such a text, and neither
@@ -247,7 +250,7 @@ static bool turn(int *error) {
   static int looked = 0, heard = 0, seen = 0;                // samples: up to the last look, whatever became of it; of the features; that s_sofar is about
   static stt_out_t next;
   const bool all = s_all.exchange(false);                    // first: after it the number and the length are final
-  if (s_turn != s_number) s_turn = s_number, looked = s_known, heard = seen = 0, s_spoilt = false, stt_begin();
+  if (s_turn != s_number) s_turn = s_number, looked = s_known, heard = seen = s_told = 0, s_spoilt = false, stt_begin();
   const int n = s_fill;
   if (all) {
     *error = s_taken = 0;
@@ -268,7 +271,7 @@ static bool turn(int *error) {
   if ((n - looked < STEP && (calm(looked) || !calm(n))) || s_part) return false;
   looked = s_look = n;
   if (stt_so_far(s_pcm, n, &next, enough)) return s_spoilt = true, false;
-  s_sofar = next, seen = n, s_spoilt = false;
+  s_sofar = next, seen = n, s_told = 0, s_spoilt = false;
   const stt_out_t &o = s_sofar;
   if (!o.said) {
     if (n >= DOUBT) s_empty = n, s_verdict = s_turn * 8 + NOTHING;
@@ -289,7 +292,7 @@ static bool turn(int *error) {
     if (n >= LONG && o.rest >= REST && !s_in_one) s_verdict = s_turn * 8 + SPLIT;
   }
   s_steady = steady(n);
-  if (o.text[0] && !nobody(o)) s_first = s_began + o.first * FRAME, s_part = true;
+  if (o.text[0] && !nobody(o)) s_first = s_began + o.first * FRAME, s_told = o.sure >= CERTAIN ? n : 0, s_part = true;
   return false;
 }
 #endif
