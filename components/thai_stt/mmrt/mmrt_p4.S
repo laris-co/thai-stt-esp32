@@ -449,3 +449,50 @@ mmrt_p4_dw2d_px:
     bnez    a6, .Ldw2_group
     ret
     .size   mmrt_p4_dw2d_px, . - mmrt_p4_dw2d_px
+
+// void mmrt_p4_colsum16(int32_t *sums, const int8_t *x, int T, int C)
+//
+// The sums of 16 channels over T rows (C bytes apart): QACC[i] += x[t][i] * 1, then its 16 lanes of 32 bits as they are.
+// T >= 1; both pointers 16-byte aligned.
+    .text
+    .align  4
+    .global mmrt_p4_colsum16
+    .type   mmrt_p4_colsum16, @function
+mmrt_p4_colsum16:
+    addi    sp, sp, -32             // sixteen ones
+    addi    a5, sp, 15
+    andi    a5, a5, -16
+    li      a4, 0x01010101
+    sw      a4, 0(a5)
+    sw      a4, 4(a5)
+    sw      a4, 8(a5)
+    sw      a4, 12(a5)
+    esp.vld.128.ip  q7, a5, 0
+    addi    sp, sp, 32
+    esp.zero.qacc
+    esp.vld.128.xp  q0, a1, a3
+    addi    a2, a2, -1              // the last row is peeled
+    srli    a4, a2, 2
+    andi    a2, a2, 3
+    beqz    a4, .Lcs_rest
+.Lcs_four:
+    esp.vmulas.s8.qacc.ld.xp q0, a1, a3, q0, q7
+    esp.vmulas.s8.qacc.ld.xp q0, a1, a3, q0, q7
+    esp.vmulas.s8.qacc.ld.xp q0, a1, a3, q0, q7
+    esp.vmulas.s8.qacc.ld.xp q0, a1, a3, q0, q7
+    addi    a4, a4, -1
+    bnez    a4, .Lcs_four
+.Lcs_rest:
+    beqz    a2, .Lcs_last
+.Lcs_one:
+    esp.vmulas.s8.qacc.ld.xp q0, a1, a3, q0, q7
+    addi    a2, a2, -1
+    bnez    a2, .Lcs_one
+.Lcs_last:
+    esp.vmulas.s8.qacc q0, q7
+    esp.st.qacc.l.l.128.ip a0, 16
+    esp.st.qacc.l.h.128.ip a0, 16
+    esp.st.qacc.h.l.128.ip a0, 16
+    esp.st.qacc.h.h.128.ip a0, 16
+    ret
+    .size   mmrt_p4_colsum16, . - mmrt_p4_colsum16

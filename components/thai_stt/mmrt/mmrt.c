@@ -536,6 +536,9 @@ const int8_t *mmrt_run(mmrt_model_t *m, const int8_t *input, int T_in, int *T_ou
                 mmrt_s3_mean(x, Tx, Cx, op->e_a, op->e_out, y);
             else
 #endif
+#ifdef MMRT_P4
+            if (mmrt_use_ref || !SIMD_REACH(x) || mmrt_mean_p4(x, Tx, Cx, op->e_a, op->e_out, y))
+#endif
                 mmrt_mean_ref(x, Tx, Cx, op->e_a, op->e_out, y);
             break;
         case MMRT_LUT:

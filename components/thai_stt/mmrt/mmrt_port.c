@@ -283,22 +283,36 @@ static void rnd_factors(int8_t rnd_a[16], int8_t rnd_b[16], int shift)
     rnd_b[0] = (int8_t)(r / A);
 }
 
+typedef struct {
+    const int8_t *x, *w;
+    int8_t *y;
+    int T_in, C, K, stride, pad, shift, relu;
+} dw_job_t;
+
+static void dw_frames(void *arg, int t0, int t1)
+{
+    const dw_job_t *j = (const dw_job_t *)arg;
+    const int C = j->C, K = j->K;
+    mmrt_p4_dw_t a = {0, C, C / 16, K * 16, j->shift, j->relu, {0, 0}, {0}, {0}};
+    rnd_factors(a.rnd_a, a.rnd_b, j->shift);
+    for (int t = t0; t < t1; t++) {
+        const int start = t * j->stride - j->pad;        // input frame of tap 0
+        const int k0 = start < 0 ? -start : 0, k1 = start + K > j->T_in ? j->T_in - start : K;
+        a.nk = k1 - k0;
+        int8_t *yt = j->y + (size_t)t * C;
+        if (a.nk <= 0) {                                 // every tap in the padding
+            memset(yt, out8(0, j->shift, j->relu), (size_t)C);
+            continue;
+        }
+        mmrt_p4_dw_row(yt, j->x + (size_t)(start + k0) * C, j->w + k0 * 16, &a);
+    }
+}
+
 static void dw_p4(const int8_t *x, int T_in, int C, const int8_t *w, int K, int stride, int pad, int shift,
                   int relu, int8_t *y, int T_out)
 {
-    mmrt_p4_dw_t a = {0, C, C / 16, K * 16, shift, relu, {0, 0}, {0}, {0}};
-    rnd_factors(a.rnd_a, a.rnd_b, shift);
-    for (int t = 0; t < T_out; t++) {
-        const int start = t * stride - pad;              // input frame of tap 0
-        const int k0 = start < 0 ? -start : 0, k1 = start + K > T_in ? T_in - start : K;
-        a.nk = k1 - k0;
-        int8_t *yt = y + (size_t)t * C;
-        if (a.nk <= 0) {                                 // every tap in the padding
-            memset(yt, out8(0, shift, relu), (size_t)C);
-            continue;
-        }
-        mmrt_p4_dw_row(yt, x + (size_t)(start + k0) * C, w + k0 * 16, &a);
-    }
+    dw_job_t j = {x, w, y, T_in, C, K, stride, pad, shift, relu};
+    split_frames(dw_frames, &j, T_out);
 }
 
 // 1: the P4 kernel matched the portable one bit for bit on a test layer; 0: it didn't (never used)
@@ -681,5 +695,67 @@ static int cb4_p4_ok(void)
         }
     }
     return ok = 1;
+}
+#endif
+
+#ifdef MMRT_P4
+// ---- the mean over time: sums of 16 channels at a time in the vector unit (mmrt_p4_colsum16), half of the frames on each core
+#include "mmrt_ref.h"
+void mmrt_p4_colsum16(int32_t *sums, const int8_t *x, int T, int C);
+
+#define MEAN_C 640
+typedef struct {
+    const int8_t *x;
+    int C;
+    int32_t (*sums)[MEAN_C];   // one row for each half
+} mean_job_t;
+
+static void mean_frames(void *arg, int t0, int t1)
+{
+    const mean_job_t *j = (const mean_job_t *)arg;
+    int32_t *s = j->sums[t0 > 0];
+    for (int c = 0; c < j->C; c += 16) mmrt_p4_colsum16(s + c, j->x + (size_t)t0 * j->C + c, t1 - t0, j->C);
+}
+
+static void mean_p4(const int8_t *x, int T, int C, int e_in, int e_out, int8_t *y)
+{
+    static int32_t sums[2][MEAN_C] __attribute__((aligned(16)));
+    mean_job_t j = {x, C, sums};
+    memset(sums[1], 0, sizeof(sums[1]));                 // (stays so where one core does it all)
+    split_frames(mean_frames, &j, T);
+    const int k = e_in - e_out;                          // value = sum * 2^k / T, rounded half up (as mmrt_mean_ref)
+    const int64_t den = k >= 0 ? T : (int64_t)T << -k;
+    for (int c = 0; c < C; c++) {
+        const int64_t sum = sums[0][c] + sums[1][c], a = 2 * (k >= 0 ? sum << k : sum) + den, b = 2 * den;
+        const int64_t v = a >= 0 ? a / b : -((-a + b - 1) / b);
+        y[c] = v > 127 ? 127 : (v < -128 ? -128 : (int8_t)v);
+    }
+}
+
+static int mean_p4_ok(void)
+{
+    static int ok = -1;
+    if (ok >= 0) return ok;
+    enum { T = 37, C = 48 };
+    static int8_t x[T * C] __attribute__((aligned(16))), y1[C], y2[C];
+    uint32_t q = 2718;
+    for (int trial = 0; trial < 24; trial++) {
+        for (int i = 0; i < T * C; i++) x[i] = (int8_t)((q = q * 1103515245 + 12345) >> 16) >> trial % 3;
+        const int n = 1 + trial * 7 % T, e = trial % 5 - 2;
+        mmrt_mean_ref(x, n, C, 0, e, y1);
+        mean_p4(x, n, C, 0, e, y2);
+        if (memcmp(y1, y2, C)) {
+            printf("mmrt: the P4 mean differs (%d frames, exponent %d): not used\n", n, e);
+            return ok = 0;
+        }
+    }
+    return ok = 1;
+}
+
+int mmrt_mean_p4(const int8_t *x, int T, int C, int e_in, int e_out, int8_t *y)
+{
+    if (C % 16 || C > MEAN_C || (uintptr_t)x & 15 || !mean_p4_ok()) return -1;
+    mean_p4(x, T, C, e_in, e_out, y);
+    return 0;
 }
 #endif
