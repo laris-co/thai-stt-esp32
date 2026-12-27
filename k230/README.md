@@ -2,8 +2,8 @@
 
 The recogniser of the ESP32 boards ([components/thai_stt](../components/thai_stt/), not a copy) as a program for Linux on the K230, the chip of the CanMV-K230
 boards. Its big processor is a XuanTie C908 with vector registers of 128 bits (RVV 1.0), and [mmrt_rvv.c](mmrt_rvv.c) has the inner loops of the network for
-them. The K230's AI unit (KPU) is not used. There was no board: everything here ran in QEMU on a PC. The same source also makes a program for a Cortex-A53, two
-of which are in Sipeed's MaixCAM2, in plain C.
+them. It does not use the K230's AI unit (KPU); [kpu/](kpu/) shows that the network fits there, too. There was no board: everything here ran in QEMU on a PC.
+The same source also makes a program for a Cortex-A53, two of which are in Sipeed's MaixCAM2, in plain C.
 
 ## Build it, run it
 
@@ -59,16 +59,16 @@ QEMU counts them for us with [count.c](count.c): all of them, exactly, the same 
 
 | millions | features | network, plain C | network, vectors | search | all, plain C | all, vectors |
 |---|---|---|---|---|---|---|
-| short | 15.8 | 1569.0 | 69.4 | 3.3 | 1588.1 | 88.5 |
-| **middle** (`2.wav`) | 31.8 | 3052.5 | 120.0 | 2.6 | **3087.0** | **154.5** |
-| long | 70.5 | 6773.9 | 248.3 | 8.2 | 6852.5 | 327.0 |
-| middle-noise | 31.8 | 3151.2 | 124.5 | 3.0 | 3186.0 | 159.4 |
-| long-noise | 70.5 | 6921.2 | 254.3 | 25.1 | 7016.8 | 349.9 |
-| middle on the Cortex-A53 | 28.9 | 2196.8 | | 2.4 | 2228.0 | |
+| short | 15.3 | 1569.0 | 69.4 | 1.0 | 1585.2 | 85.7 |
+| **middle** (`2.wav`) | 30.7 | 3052.5 | 120.0 | 1.5 | **3084.8** | **152.2** |
+| long | 68.0 | 6773.9 | 248.3 | 3.8 | 6845.7 | 320.1 |
+| middle-noise | 30.7 | 3151.2 | 124.5 | 1.5 | 3183.4 | 156.8 |
+| long-noise | 68.0 | 6921.2 | 254.3 | 5.2 | 6994.4 | 327.5 |
+| middle on the Cortex-A53 | 29.1 | 2196.8 | | 1.4 | 2227.3 | |
 
 - For 16 multiplications, in `middle`: 1x1 layers 34.7 in plain C and 1.4 with vectors, depthwise layers 87.6 and 2.3.
-- The first sound of a program pays for unpacking the weights of the 1x1 layers, 15.5 million. The same sound again takes 138.9 in all.
-- gcc does not find this by itself: with `-march=rv64gcv_zba_zbb_zbs` plain C takes 3108.4, more than without vectors.
+- The first sound of a program pays for unpacking the weights of the 1x1 layers, 15.5 million. The same sound again takes 136.7 in all.
+- gcc does not find this by itself: with `-march=rv64gcv_zba_zbb_zbs` plain C takes 3106.5, more than without vectors.
 - [mmrt.c](../components/thai_stt/mmrt/mmrt.c) was changed in four places for these loops, all behind `MMRT_RVV`. Only [build.sh](build.sh) defines that: the
   programs for the ESP32 stay as they are.
 
@@ -90,7 +90,7 @@ QEMU counts them for us with [count.c](count.c): all of them, exactly, the same 
 - Memory: the weights of the 1x1 layers are 5.6 MB in the file and 9.3 MB unpacked, far more than the caches hold (32 and 256 KB). In QEMU's model of such
   caches, one second of sound fetches 10.9 MB from the slow memory, and `middle` 21.8. The chip was measured to fetch 3.0 (memcpy) to 5.2 GB/s (strlen).
 - The first sound of a program takes 12 to 22 ms more, estimated in the same way, because the weights are unpacked.
-- Not in here: features and search, 7 to 9 million plain instructions for a second of sound.
+- Not in here: features and search, about 7 million plain instructions for a second of sound.
 
 ## What is not known
 
