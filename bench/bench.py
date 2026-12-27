@@ -152,28 +152,40 @@ def model_ops():
 def steps(log, before=None):
     ops = model_ops()
 
+    def name(kinds, one):
+        if one:
+            return "squeeze-excite, one frame"
+        if kinds[-1] == "table" and len(kinds) > 1:
+            return "end of a block: " + ", ".join(kinds[:-1]) + ", ReLU"
+        return " + ".join(kinds)
+
     def table(f):
         rows, runs, total = {}, 0, 0
         for m in re.finditer(rb"STEPS (\S+) run \d+((?: \d+:\d+)+)", pathlib.Path(f).read_bytes()):
             runs += 1
-            last = -1
-            for p in m[2].split():
-                i, us = map(int, p.split(b":"))
-                span, last = ops[last + 1 : i + 1], i
-                kinds = [o["kind"] for o in span]
-                one = ops[i - 1]["kind"] in ("mean", "table") and kinds == ["1x1"] or kinds in (["mean"], ["table"])
-                name = "squeeze-excite, one frame" if one else " + ".join(kinds)
-                rows[name] = rows.get(name, 0) + us / 1000
-                total += us / 1000
+            times = dict(tuple(map(int, p.split(b":"))) for p in m[2].split())
+            wait, one = [], False  # steps without a time of their own: the engine does them together with a later one
+            for i, o in enumerate(ops):
+                one = o["kind"] in ("1x1", "table") and (one or ops[i - 1]["kind"] == "mean")  # between the mean and the scale
+                wait.append(o["kind"])
+                if i not in times:
+                    continue
+                late = [k for k in wait if k == "scale"] if o["kind"] == "1x1" else []  # it waits for the add
+                n = name([k for k in wait if k not in late], one)
+                wait = late
+                rows[n] = rows.get(n, 0) + times[i] / 1000
+                total += times[i] / 1000
         if not runs:
             sys.exit(f"{f}: no steps in it, build with -DSTEPS=1")
         return rows, total, runs
 
     new, total, runs = table(log)
-    old = table(before)[0] if before else {}
-    for name, ms in sorted(new.items(), key=lambda x: -x[1]):
-        print(f"{name:34}{ms / runs:9.1f} ms{100 * ms / total:7.1f}%" + (f"     before{old.get(name, 0) / runs:9.1f} ms" if before else ""))
-    print(f"{'all, one run in the middle of ' + str(runs):34}{total / runs:9.1f} ms")
+    old, total_old, runs_old = table(before) if before else ({}, 0, 1)
+    print(f"milliseconds of one run, the middle of {runs}" + (", and before" if before else ""))
+    for n in sorted({**old, **new}, key=lambda n: -max(new.get(n, 0) / runs, old.get(n, 0) / runs_old)):
+        ms = new.get(n, 0)
+        print(f"{n:34}{ms / runs:9.1f}{100 * ms / total:7.1f}%" + (f"{old.get(n, 0) / runs_old:12.1f}" if before else ""))
+    print(f"{'all':34}{total / runs:9.1f}" + (f"{total_old / runs_old:20.1f}" if before else ""))
 
 
 def main():
