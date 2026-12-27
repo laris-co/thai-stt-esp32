@@ -137,15 +137,19 @@ static void worker(void *unused)
     }
 }
 
-static void ensure_worker(void)
+// 0: no memory for it. Then the caller's core does it all, and the next layer tries again
+static int ensure_worker(void)
 {
-    if (!s_go) {
-        s_go = xSemaphoreCreateBinary();
-        s_done = xSemaphoreCreateBinary();
-        s_half[0] = xSemaphoreCreateBinary();
-        s_half[1] = xSemaphoreCreateBinary();
-        xTaskCreatePinnedToCore(worker, "mmrt_w0", 4096, NULL, MMRT_HELPER_PRIORITY, NULL, 0);
+    if (s_go) return 1;
+    SemaphoreHandle_t *const all[] = {&s_go, &s_done, &s_half[0], &s_half[1]};
+    int ok = 1;
+    for (int i = 0; i < 4; i++) ok &= (*all[i] = xSemaphoreCreateBinary()) != NULL;
+    if (ok && xTaskCreatePinnedToCore(worker, "mmrt_w0", 4096, NULL, MMRT_HELPER_PRIORITY, NULL, 0) == pdPASS) return 1;
+    for (int i = 0; i < 4; i++) {
+        if (*all[i]) vSemaphoreDelete(*all[i]);
+        *all[i] = NULL;
     }
+    return 0;
 }
 
 static int buffers_ready(void)
@@ -205,8 +209,8 @@ int mmrt_s3_init(void)
 #ifdef MMRT_S3_HEAP_BUFFERS
     if (!s_tile && s_wstage0 && s_wstage1) s_tile = elsewhere(2 * TILE * TILE_C);
 #endif
-    ensure_worker();
-    return buffers_ready() && s_go ? 0 : -1;
+    const int two = ensure_worker();
+    return buffers_ready() && two ? 0 : -1;
 }
 
 void mmrt_s3_deinit(void)
@@ -230,9 +234,9 @@ void mmrt_s3_deinit(void)
 }
 
 // ---------------------------------------------------------------- the core's voltage
-// ESP-IDF sets the voltage of the chip's digital part at 240 MHz step by step (about 21 mV each) and chip by chip, as low as the factory's calibration allows.
-// These loops ask for more than that: on the board that was tested, with both cores in them and their data in the PSRAM, so that they stop and go on all
-// the time, one call in ten thousand gave a wrong word. With one step less it was one in a hundred, with one step more none (bench/README.md).
+// ESP-IDF sets the voltage of the chip's digital part at 240 MHz chip by chip, from what the factory measured, in steps of about 21 mV. These loops ask for
+// more now and then: on the board that was tested, with both cores in them and their data in the PSRAM, so that they stop and go on all the time, 24 of 140,000
+// layers came out with a wrong word. With one step more none did (bench/README.md).
 // This adds steps to what ESP-IDF chose, up to the 1.3 V where it stops, too. A chip without calibration has the highest voltage already.
 extern uint32_t g_dig_dbias_pvt_240m, g_rtc_dbias_pvt_240m;  // rtc_init.c. ESP-IDF sets them again whenever the clock goes back to 240 MHz
 
@@ -328,11 +332,10 @@ static inline void fetch(int core, uint32_t left)
 
 static void run_parts(part_fn fn, void *arg)
 {
-    if (mmrt_s3_cores < 2) {
+    if (mmrt_s3_cores < 2 || !ensure_worker()) {
         fn(arg, -1);  // whole range
         return;
     }
-    ensure_worker();
     s_fn = fn;
     s_arg = arg;
     xSemaphoreGive(s_go);
@@ -410,7 +413,7 @@ void mmrt_s3_conv1x1(const int8_t *x, int T_in, int C, const int8_t *w, int wfmt
 #ifdef MMRT_S3_HEAP_BUFFERS
     if (!s_wstage0) abort();  // no staging buffer: mmrt_s3_init() could not allocate it
 #endif
-    const int two = mmrt_s3_cores == 2 && s_wstage1;
+    const int two = mmrt_s3_cores == 2 && s_wstage1 && s_go;
     const int groups = N / 16;
     const size_t group_bytes = (size_t)C * 16;
     int per_buf = (int)(W_STAGE_BYTES / group_bytes);  // groups one staging buffer holds
@@ -439,7 +442,7 @@ typedef struct {
 // the tensor itself, or a fused op's SRAM tile.
 //
 // (BabyTalk tried a loop with two taps under way at a time and gave it up: on two cores it rarely produced one wrong 32-bit word.
-// So do other loops, this one included, when the core's voltage is as low as the chip's calibration sets it: see mmrt_s3_voltage.)
+// So do other loops, this one included, at the core voltage that ESP-IDF sets: see mmrt_s3_voltage.)
 static void dw_frames(const dw_job_t *j, int b, int e, int8_t *ydst)
 {
     const int s1 = j->shift - 1;

@@ -301,7 +301,7 @@ static int match_tail(const mmrt_model_t *m, const int *last, int i, int n_ops, 
         const mmrt_op_t *ad = &m->ops[op_at(m, j)];
         uint16_t prev = j > i ? op->out : NONE16;
         if (prev != NONE16) {
-            if (ad->in0 != prev && ad->in1 != prev) return 0;
+            if ((ad->in0 == prev) == (ad->in1 == prev)) return 0;                       // not this scale's, or twice this scale's: one by one
             if (last[prev] != j) return 0;
             *other = ad->in0 == prev ? ad->in1 : ad->in0;
         } else {

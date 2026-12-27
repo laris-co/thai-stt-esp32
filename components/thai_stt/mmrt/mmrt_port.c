@@ -210,8 +210,11 @@ static void split_frames(part_fn fn, void *arg, int T)
     if (!s_go && T >= 2) {
         s_go = xSemaphoreCreateBinary();
         s_done = xSemaphoreCreateBinary();
-        if (!s_go || !s_done || xTaskCreatePinnedToCore(helper, "mmrt_w0", 4096, NULL, MMRT_HELPER_PRIORITY, NULL, 0) != pdPASS)
-            s_go = NULL;
+        if (!s_go || !s_done || xTaskCreatePinnedToCore(helper, "mmrt_w0", 4096, NULL, MMRT_HELPER_PRIORITY, NULL, 0) != pdPASS) {
+            if (s_go) vSemaphoreDelete(s_go);
+            if (s_done) vSemaphoreDelete(s_done);
+            s_go = s_done = NULL;                    // the next layer tries again
+        }
     }
     if (!s_go || T < 2 || xPortGetCoreID() == 0) {
         if (T > 1) fn(arg, 0, T / 2);

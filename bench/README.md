@@ -44,8 +44,8 @@ An option stays with a build folder until it is set to nothing (`-DSOAK=`).
 
 ## The S3's core voltage
 
-ESP-IDF sets the voltage of the S3's core at 240 MHz for every chip by itself, in steps of about 0.02 V, as low as the factory's calibration allows. For this
-engine that is too low now and then: a layer comes out with a wrong number. `-DSOAK=60` on an ES3C28P (chip revision 0.2):
+ESP-IDF sets the voltage of the S3's core at 240 MHz for every chip by itself, from what the factory measured, in steps of about 0.02 V. For this engine that
+is too low now and then: a layer comes out with a wrong number. `-DSOAK=60` on an ES3C28P (chip revision 0.2):
 
 | layers with a wrong number | as ESP-IDF sets it | one step more | two steps more |
 |---|---|---|---|
