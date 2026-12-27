@@ -78,6 +78,11 @@ While the microphone is closed, nothing gets in, not even with a finger on the s
   ```
 
   Give it 16 kHz, 16 bit, mono with `id(stt)->feed(samples, count)`, and use [partitions.csv](partitions.csv): the models lie in partitions of their own.
+
+  `voltage_steps: 2` under `thai_stt:` raises the voltage of the chip's core by about 0.04 V, never above the limit that ESP-IDF sets itself. The recogniser
+  works both cores harder than most programs do, and at the usual voltage a layer had a wrong number now and then in a hard test
+  ([bench/README.md](bench/README.md#the-s3s-core-voltage)). Without this line the voltage stays as ESP-IDF sets it, and so it does on a chip that the factory
+  has not calibrated.
 - **Your own ESP-IDF app** with an ESP32-P4: `on_text()` in [p4-eye/main/main.cpp](p4-eye/main/main.cpp).
 
 Sound never leaves the board. The text goes where you send it, and nowhere else. (A *lab* build is the exception: it sends every recording over the USB cable, see

@@ -95,14 +95,18 @@ void mmrt_conv1x1_ref(const int8_t *x, int T_in, int C, const int8_t *w, const i
 // floor(a / b) for b > 0
 static inline int64_t floordiv(int64_t a, int64_t b) { return a >= 0 ? a / b : -((-a + b - 1) / b); }
 
+int8_t mmrt_mean8_ref(int64_t sum, int T, int k)  // value = sum * 2^k / T
+{
+    int64_t num = k >= 0 ? sum * ((int64_t)1 << k) : sum, den = k >= 0 ? T : (int64_t)T << -k;
+    return sat8(floordiv(2 * num + den, 2 * den));  // round half up
+}
+
 void mmrt_mean_ref(const int8_t *x, int T, int C, int e_in, int e_out, int8_t *y)
 {
-    int k = e_in - e_out;  // value = sum * 2^k / T
     for (int c = 0; c < C; c++) {
         int64_t sum = 0;
         for (int t = 0; t < T; t++) sum += x[t * C + c];
-        int64_t num = k >= 0 ? sum << k : sum, den = k >= 0 ? T : (int64_t)T << -k;
-        y[c] = sat8(floordiv(2 * num + den, 2 * den));  // round half up
+        y[c] = mmrt_mean8_ref(sum, T, e_in - e_out);
     }
 }
 

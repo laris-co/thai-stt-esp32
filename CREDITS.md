@@ -7,7 +7,7 @@ Checked at the sources on 27 December 2026. This says what the licences ask for 
 | Part | From | Licence |
 |---|---|---|
 | Our own code | this project | MIT, [LICENSE](LICENSE) |
-| `components/thai_stt/mmrt/`: the engine that runs the network on the chip (`CMakeLists.txt` is ours) | [tlack/babytalk](https://github.com/tlack/babytalk) by Thomas Lackner, `mmrt/` at 25c9a73, unchanged | MIT, [mmrt/LICENSE](components/thai_stt/mmrt/LICENSE) |
+| `components/thai_stt/mmrt/`: the engine that runs the network on the chip (`CMakeLists.txt` is ours) | [tlack/babytalk](https://github.com/tlack/babytalk) by Thomas Lackner, `mmrt/` at 25c9a73. Changed here to make it faster: weights are unpacked faster, layers that follow each other run in one pass and over their own input, the P4 uses both cores and its vector unit in every kind of layer | MIT, [mmrt/LICENSE](components/thai_stt/mmrt/LICENSE) |
 | in it, `mmrt_s3.S`: the inner loop of the 1x1 convolution and its rounding | adapted by BabyTalk from [ESP-DL](https://github.com/espressif/esp-dl), Copyright (c) 2021 Espressif Systems (Shanghai) Co., Ltd. | MIT, [text](LICENSES/ESP-DL-MIT.txt) |
 | `components/thai_stt/stt_core.c`, `stt_core.h`, `citrinet_tables.h`: the sound features | BabyTalk, `stt/main/`; the first two are changed: the work is cut into pieces, so that most of it is done while somebody still speaks | MIT, the same as `mmrt/` |
 | in `citrinet_tables.h`: the numbers, and 256 English word pieces that nothing here uses | read by BabyTalk out of NVIDIA's `stt_en_citrinet_256_ls` | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |

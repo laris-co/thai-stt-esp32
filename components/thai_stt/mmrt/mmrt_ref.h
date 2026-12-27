@@ -40,6 +40,37 @@ void mmrt_conv1x1_ref(const int8_t *x, int T_in, int C, const int8_t *w, const i
 // y[c] = sat8(rnd(sum_t x[t][c] * 2^(e_in - e_out) / T)).
 void mmrt_mean_ref(const int8_t *x, int T, int C, int e_in, int e_out, int8_t *y);
 
+// The same out of a channel's sum, for the kernels that have added it up: one division for all channels of a layer, not one of 64 bits for
+// each. T below 4096 and the exponents at most 6 apart (then all of it fits 32 bits), else the long way.
+typedef struct {
+    int T, k, up;
+    int32_t half, den;
+    float per;
+} mmrt_mean_t;
+
+static inline mmrt_mean_t mmrt_mean_of(int T, int k)  // k = e_in - e_out
+{
+    mmrt_mean_t m = {T, k, k > 0 ? k + 1 : 1, 0, 0, 0};
+    if (T > 0 && T < 4096 && k >= -6 && k <= 6) {
+        m.half = k < 0 ? T << -k : T;
+        m.den = 2 * m.half;
+        m.per = 1.0f / m.den;
+    }
+    return m;
+}
+
+int8_t mmrt_mean8_ref(int64_t sum, int T, int k);
+
+static inline int8_t mmrt_mean8(int32_t sum, const mmrt_mean_t *m)
+{
+    if (!m->den) return mmrt_mean8_ref(sum, m->T, m->k);
+    const int32_t a = sum * (1 << m->up) + m->half;
+    int32_t v = (int32_t)((float)a * m->per);          // one too much or too little at the most, and set right
+    while (v * m->den > a) v--;
+    while (a - v * m->den >= m->den) v++;
+    return v > 127 ? 127 : (v < -128 ? -128 : (int8_t)v);
+}
+
 // y[i] = lut[x[i] + 128].
 void mmrt_lut_ref(const int8_t *x, int n, const int8_t *lut, int8_t *y);
 

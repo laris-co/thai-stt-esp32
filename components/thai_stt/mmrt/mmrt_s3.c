@@ -2,6 +2,7 @@
 #include "mmrt_s3.h"
 
 #include "mmrt.h"
+#include "mmrt_ref.h"
 
 #include <string.h>
 
@@ -13,6 +14,15 @@
 #include "esp_memory_utils.h"
 #include "esp_heap_caps.h"
 #include "esp_cpu.h"
+#include "esp_private/esp_clk.h"
+#include "esp_private/regi2c_ctrl.h"
+#include "esp_rom_sys.h"
+#include "esp32s3/rom/cache.h"
+#include "hal/efuse_ll.h"
+#include "soc/extmem_reg.h"
+#include "soc/regi2c_dig_reg.h"
+#include "soc/rtc.h"
+#include "soc/soc.h"
 
 // the second core's helper: near the top, unless speech is to yield to the VM (a screen board:
 // CONFIG_BABYTALK_YIELD -- the AtomVM schedulers' priority, taking turns with them)
@@ -43,6 +53,21 @@ typedef struct {
 
 void mmrt_s3_dw_row(int8_t *y, const int8_t *x, const int8_t *w, const mmrt_s3_dw_t *a);
 
+typedef struct {
+    int nk, C, groups, K16, shift, frames, x_step;
+    uint32_t r0, r1;
+} mmrt_s3_dwt_t;
+void mmrt_s3_dw_tile(int8_t *y, const int8_t *x, const int8_t *w, const mmrt_s3_dwt_t *a);
+
+typedef struct {
+    const uint8_t *bias_q;   // QACC load format, the rounding in it
+    int groups, shift;
+    uint32_t floor;          // 0 for relu, else 0x80808080
+    int frames, x_step, y_step;
+    const int8_t *a, *b;     // the two streams of weights
+} mmrt_s3_c1b_t;
+void mmrt_s3_c1_beat(int8_t *y, const int8_t *x, const mmrt_s3_c1b_t *a);
+void mmrt_s3_cb4_beat(int8_t *a, int8_t *b, const uint8_t *idx, const uint32_t *pairs, int n32);
 
 typedef struct {
     int groups;
@@ -52,6 +77,7 @@ typedef struct {
 
 void mmrt_s3_tail_row(int8_t *y, const int8_t *a, const int8_t *s, const int8_t *r, const mmrt_s3_tail_t *t);
 void mmrt_s3_colsum16(const int8_t *x, int T, int C, uint8_t *qacc_out);
+void mmrt_s3_colsums(const int8_t *x, int T, int C, uint8_t *qacc);
 
 // Internal-SRAM staging. 1x1 weights are re-read for every output frame, so each op
 // copies them out of flash once. Each core gets its own 32KB buffer, in separate SRAM
@@ -72,7 +98,8 @@ static int8_t *s_wstage0;
 static DRAM_ATTR int8_t s_wstage0[W_STAGE_BYTES] __attribute__((aligned(16)));
 #endif
 static int8_t *s_wstage1;  // heap: mmrt_s3_init(), else on first use
-static DRAM_ATTR uint8_t s_bias_q[64 * 48] __attribute__((aligned(16)));  // up to 768 outputs
+#define BIAS_GROUPS 48        // 768 outputs at a time
+static DRAM_ATTR uint8_t s_bias_q[64 * BIAS_GROUPS] __attribute__((aligned(16)));
 
 int mmrt_s3_stage = 1;
 int mmrt_s3_cores = 2;
@@ -110,15 +137,19 @@ static void worker(void *unused)
     }
 }
 
-static void ensure_worker(void)
+// 0: no memory for it. Then the caller's core does it all, and the next layer tries again
+static int ensure_worker(void)
 {
-    if (!s_go) {
-        s_go = xSemaphoreCreateBinary();
-        s_done = xSemaphoreCreateBinary();
-        s_half[0] = xSemaphoreCreateBinary();
-        s_half[1] = xSemaphoreCreateBinary();
-        xTaskCreatePinnedToCore(worker, "mmrt_w0", 4096, NULL, MMRT_HELPER_PRIORITY, NULL, 0);
+    if (s_go) return 1;
+    SemaphoreHandle_t *const all[] = {&s_go, &s_done, &s_half[0], &s_half[1]};
+    int ok = 1;
+    for (int i = 0; i < 4; i++) ok &= (*all[i] = xSemaphoreCreateBinary()) != NULL;
+    if (ok && xTaskCreatePinnedToCore(worker, "mmrt_w0", 4096, NULL, MMRT_HELPER_PRIORITY, NULL, 0) == pdPASS) return 1;
+    for (int i = 0; i < 4; i++) {
+        if (*all[i]) vSemaphoreDelete(*all[i]);
+        *all[i] = NULL;
     }
+    return 0;
 }
 
 static int buffers_ready(void)
@@ -144,6 +175,23 @@ void mmrt_s3_set_buffer_provider(void *(*get)(size_t bytes), void (*put)(void))
 }
 #endif
 
+#ifdef MMRT_S3_HEAP_BUFFERS
+// A place for the tiles in neither of the two 64 KB blocks that the weights are read from, if the heap has one
+static int same_block(const int8_t *p, size_t n, const int8_t *w)
+{
+    return (uintptr_t)(p + n - 1) >> 16 >= (uintptr_t)w >> 16 && (uintptr_t)p >> 16 <= (uintptr_t)(w + W_STAGE_BYTES - 1) >> 16;
+}
+static void *elsewhere(size_t n)
+{
+    int8_t *no[8], *p;
+    int k = 0;
+    while ((p = heap_caps_aligned_alloc(16, n, MALLOC_CAP_INTERNAL)) && k < 8 && (same_block(p, n, s_wstage0) || same_block(p, n, s_wstage1))) no[k++] = p;
+    if (!p && k) p = no[--k];
+    while (k) heap_caps_free(no[--k]);
+    return p;
+}
+#endif
+
 int mmrt_s3_init(void)
 {
 #ifdef MMRT_S3_HEAP_BUFFERS
@@ -152,16 +200,17 @@ int mmrt_s3_init(void)
         if (m) {
             s_wstage0 = m;
             s_wstage1 = m + W_STAGE_BYTES;
-            s_tile = (int8_t (*)[TILE * TILE_C])(m + 2 * W_STAGE_BYTES);
             s_buf_provided = 1;
         }
     }
     if (!s_wstage0) s_wstage0 = (int8_t *)heap_caps_aligned_alloc(16, W_STAGE_BYTES, MALLOC_CAP_INTERNAL);
-    if (!s_tile) s_tile = heap_caps_aligned_alloc(16, 2 * TILE * TILE_C, MALLOC_CAP_INTERNAL);
 #endif
     if (!s_wstage1) s_wstage1 = (int8_t *)heap_caps_aligned_alloc(16, W_STAGE_BYTES, MALLOC_CAP_INTERNAL);
-    ensure_worker();
-    return buffers_ready() && s_go ? 0 : -1;
+#ifdef MMRT_S3_HEAP_BUFFERS
+    if (!s_tile && s_wstage0 && s_wstage1) s_tile = elsewhere(2 * TILE * TILE_C);
+#endif
+    const int two = ensure_worker();
+    return buffers_ready() && two ? 0 : -1;
 }
 
 void mmrt_s3_deinit(void)
@@ -170,6 +219,7 @@ void mmrt_s3_deinit(void)
     if (s_buf_provided) {
         s_buf_provided = 0;
         s_wstage0 = s_wstage1 = NULL;
+        heap_caps_free(s_tile);
         s_tile = NULL;
         if (s_buf_put) s_buf_put();
         return;
@@ -181,6 +231,38 @@ void mmrt_s3_deinit(void)
 #endif
     heap_caps_free(s_wstage1);
     s_wstage1 = NULL;
+}
+
+// ---------------------------------------------------------------- the core's voltage
+// ESP-IDF sets the voltage of the chip's digital part at 240 MHz chip by chip: three steps of about 21 mV over what the factory measured, up to 1.3 V. These
+// loops ask for more now and then: with both cores in them and their data in the PSRAM, so that they stop and go on all the time, a layer comes out with a
+// wrong word once in a while, and with one step more it does not (bench/README.md, with numbers).
+// This adds steps to what ESP-IDF chose, up to the same 1.3 V. Nobody has measured how large the steps of a chip without calibration are: it stays at
+// ESP-IDF's step 28 of 31, and 0 is returned.
+extern uint32_t g_dig_dbias_pvt_240m, g_rtc_dbias_pvt_240m;  // rtc_init.c. ESP-IDF sets them again whenever the clock goes back to 240 MHz
+
+static int with_sign(uint32_t v, int bits) { return v >> (bits - 1) & 1 ? -(int)(v & ((1u << (bits - 1)) - 1)) : (int)v; }
+
+int mmrt_s3_voltage(int steps)
+{
+    static int idf;  // its choice
+    const uint32_t major = efuse_ll_get_blk_version_major(), minor = efuse_ll_get_blk_version_minor();
+    if (!(major > 1 || minor == 1 || (major == 1 && minor >= 2)) || !efuse_ll_get_dig_dbias_hvt()) return 0;
+    if (!idf) idf = g_dig_dbias_pvt_240m;
+    // Espressif's formulas (rtc_init.c), in tenths of a millivolt
+    const int dig20 = V_DIG_MID_MUL10000 + with_sign(efuse_ll_get_v_dig_dbias20(), 8) * 20, dig1 = K_DIG_MID_MUL10000 + with_sign(efuse_ll_get_k_dig_ldo(), 7);
+    const int rtc20 = V_RTC_MID_MUL10000 + with_sign(efuse_ll_get_v_rtc_dbias20(), 8) * 20, rtc1 = K_RTC_MID_MUL10000 + with_sign(efuse_ll_get_k_rtc_ldo(), 7);
+    int dig = idf, rtc = 15;
+    while (dig < idf + steps && dig < 31 && dig20 + dig1 * (dig - 20) < 13000) dig++;
+    while (rtc < 31 && rtc20 + rtc1 * (rtc - 20) < dig20 + dig1 * (dig - 20) - 250) rtc++;  // the part that never sleeps goes along
+    g_dig_dbias_pvt_240m = dig;
+    g_rtc_dbias_pvt_240m = rtc;
+    if (esp_clk_cpu_freq() == 240000000) {
+        REGI2C_WRITE_MASK(I2C_DIG_REG, I2C_DIG_REG_EXT_RTC_DREG, rtc);
+        REGI2C_WRITE_MASK(I2C_DIG_REG, I2C_DIG_REG_EXT_DIG_DREG, dig);
+        esp_rom_delay_us(40);
+    }
+    return dig - idf;
 }
 
 // ---------------------------------------------------------------- weights into SRAM
@@ -195,7 +277,12 @@ static void wload(int8_t *dst, const int8_t *w, int wfmt, int C, int g0, int ng,
 {
     const size_t gb = mmrt_wgroup_bytes(C, wfmt);
     const uint8_t *src = (const uint8_t *)w + (size_t)g0 * gb;
-    if (wfmt != MMRT_W_CB4 || C % 2 || (((uintptr_t)src | (uintptr_t)dst) & 15)) {
+#ifdef MMRT_S3_HEAP_BUFFERS
+    const int tiles = s_tile != NULL;                        // the heap may have had no place for them
+#else
+    const int tiles = 1;
+#endif
+    if (wfmt != MMRT_W_CB4 || C % 2 || !tiles || (((uintptr_t)src | (uintptr_t)dst) & 15)) {
         mmrt_wload(dst, w, wfmt, C, g0, ng);
         return;
     }
@@ -206,106 +293,50 @@ static void wload(int8_t *dst, const int8_t *w, int wfmt, int C, int g0, int ng,
     }
 }
 
-// ---------------------------------------------------------------- weight streaming
-// (Not used any more, see mmrt_s3_stream_max_T; it may still help where the weights lie in flash.)
-// Short inputs: 1x1 weights must come out of flash (~310 ms per inference, flash-bus
-// bound -- two cores copy no faster than one) but compute is small. So core 0 becomes a
-// streamer that copies the upcoming 1x1 layers' weights, whole output-channel groups at a
-// time, through a ring of four 16KB SRAM slots (the same 64KB as the staging buffers),
-// while core 1 computes everything else and consumes the slots in order. Flash reads
-// then overlap compute instead of alternating with it.
-#define SLOT_BYTES (16 * 1024)
-#define NSLOT 4
-static struct {
-    const mmrt_s3_stream_op_t *ops;
-    int n_ops;
-    SemaphoreHandle_t free_slots, full_slots;
-    int8_t *slot[NSLOT];
-    struct { int op, g0, ng; } desc[NSLOT];
-    volatile int stop;
-    int consumed;       // slots taken by the consumer
-    int op_seq;         // 1x1 ops started by the consumer
-    int active;
-} S;
+// ---------------------------------------------------------------- what is needed next
+// A core that misses the cache waits 43 cycles for every 16 bytes. But the cache can fetch by itself while both cores compute out of the fast memory: the rows
+// for a core's next tile and, when a layer comes to its end, the weights of the next one: early enough to be there in time, late enough not to be pushed out
+// again. It takes one order at a time. So the orders lie here, and whenever a core has done a few frames it looks whether the cache is free for the next one.
+#define FETCH_BYTES 16384     // of the weights in one order: a core's rows shall not have to wait for long
+#define AHEAD 3               // cycles for a byte, a little more than it takes
+typedef struct { uint32_t at, n; } order_t;
+static DRAM_ATTR volatile order_t s_orders[5];           // two for each core, and the weights
+static DRAM_ATTR uint32_t s_ordering;
 
-int mmrt_s3_stream_max_T = 0;    // input frames; 0: never. With the fast decoder two computing cores are quicker at every length
-
-static int slot_groups(int C)
+static void order(int k, const int8_t *from, const int8_t *to)
 {
-    int g = SLOT_BYTES / (C * 16);
-    return g < 1 ? 1 : g;
+    s_orders[k].at = (uint32_t)from & ~63u;
+    s_orders[k].n = to > from && esp_ptr_external_ram(from) ? (((uint32_t)to + 63) & ~63u) - ((uint32_t)from & ~63u) : 0;
 }
 
-static void streamer(void *arg, int part)
+void mmrt_s3_ahead(const void *w, size_t n) { order(4, w, (const int8_t *)w + (w && n <= 48 * 1024 ? n : 0)); }
+
+static inline int cache_is_free(void) { return REG_READ(EXTMEM_DCACHE_PRELOAD_CTRL_REG) & EXTMEM_DCACHE_PRELOAD_DONE; }
+
+// left: the cycles that this layer still needs
+static inline void fetch(int core, uint32_t left)
 {
-    (void)arg;
-    (void)part;
-    int s = 0;
-    for (int i = 0; i < S.n_ops && !S.stop; i++) {
-        const mmrt_s3_stream_op_t *op = &S.ops[i];
-        const int groups = op->N / 16, cg = slot_groups(op->C);
-        for (int g0 = 0; g0 < groups; g0 += cg) {
-            int ng = groups - g0 < cg ? groups - g0 : cg;
-            xSemaphoreTake(S.free_slots, portMAX_DELAY);
-            if (S.stop) return;
-            int64_t t0 = esp_timer_get_time();
-            wload(S.slot[s], op->w, op->wfmt, op->C, g0, ng, 0);
-            mmrt_s3_stage_us[0] += esp_timer_get_time() - t0;
-            S.desc[s].op = i;
-            S.desc[s].g0 = g0;
-            S.desc[s].ng = ng;
-            xSemaphoreGive(S.full_slots);
-            s = (s + 1) % NSLOT;
-        }
+    volatile order_t *o = s_orders + 2 * core;
+    if (!o->n) o++;
+    if (!o->n) {
+        o = s_orders + 4;
+        if (!o->n || left > o->n * AHEAD) return;
     }
-}
-
-int mmrt_s3_stream_begin(const mmrt_s3_stream_op_t *ops, int n_ops, int T_in)
-{
-    if (!mmrt_s3_stage || mmrt_s3_cores < 2 || T_in > mmrt_s3_stream_max_T || n_ops == 0) return 0;
-    if (mmrt_s3_init()) return 0;
-    for (int i = 0; i < n_ops; i++)
-        if (ops[i].C * 16 > SLOT_BYTES || ops[i].N % 16) return 0;
-    ensure_worker();
-    if (!S.free_slots) {
-        S.free_slots = xSemaphoreCreateCounting(NSLOT, NSLOT);
-        S.full_slots = xSemaphoreCreateCounting(NSLOT, 0);
+    if (!cache_is_free() || __atomic_exchange_n(&s_ordering, 1, __ATOMIC_ACQUIRE)) return;
+    const uint32_t n = o->n < FETCH_BYTES ? o->n : FETCH_BYTES;
+    if (n && cache_is_free()) {                          // still: the other core did not come first
+        Cache_Start_DCache_Preload(o->at, n, 0);
+        o->at += n, o->n -= n;
     }
-    S.slot[0] = s_wstage0;
-    S.slot[1] = s_wstage0 + SLOT_BYTES;
-    S.slot[2] = s_wstage1;
-    S.slot[3] = s_wstage1 + SLOT_BYTES;
-    S.ops = ops;
-    S.n_ops = n_ops;
-    S.stop = 0;
-    S.consumed = 0;
-    S.op_seq = 0;
-    S.active = 1;
-    s_fn = streamer;
-    s_arg = NULL;
-    xSemaphoreGive(s_go);  // the worker runs the streamer until the list is done
-    return 1;
-}
-
-void mmrt_s3_stream_end(void)
-{
-    if (!S.active) return;
-    S.stop = 1;
-    for (int i = 0; i < NSLOT; i++) xSemaphoreGive(S.free_slots);  // unblock the streamer
-    xSemaphoreTake(s_done, portMAX_DELAY);
-    while (xSemaphoreTake(S.full_slots, 0) == pdTRUE) {}      // reset both counts
-    while (xSemaphoreTake(S.free_slots, 0) == pdTRUE) {}
-    for (int i = 0; i < NSLOT; i++) xSemaphoreGive(S.free_slots);
-    S.active = 0;
+    __atomic_store_n(&s_ordering, 0, __ATOMIC_RELEASE);
 }
 
 static void run_parts(part_fn fn, void *arg)
 {
-    if (mmrt_s3_cores < 2 || S.active) {  // streaming: core 0 is busy copying weights
+    if (mmrt_s3_cores < 2 || !ensure_worker()) {
         fn(arg, -1);  // whole range
         return;
     }
-    ensure_worker();
     s_fn = fn;
     s_arg = arg;
     xSemaphoreGive(s_go);
@@ -323,11 +354,15 @@ static void part_range(int n, int part, int *b, int *e)
 
 // int32 bias -> QACC load format: per 16-output group, two halves of 8 lanes x 20 bits
 // packed little-endian (20 bytes), each half padded to 32 bytes.
-static void pack_bias(const int32_t *bias, int N, uint8_t *dst)
+// round: added to every one (mmrt_s3_c1_beat wants the rounding in the bias)
+static void pack_bias(const int32_t *bias, int N, uint8_t *dst, int round)
 {
     for (int n = 0; n < N; n += 8, dst += 32) {
         uint32_t v[8];
-        for (int i = 0; i < 8; i++) v[i] = (uint32_t)bias[n + i] & 0xfffff;
+        for (int i = 0; i < 8; i++) {
+            const int32_t b = (bias ? bias[n + i] : 0) + round;
+            v[i] = (uint32_t)(b < 1 << 19 ? b : (1 << 19) - 1) & 0xfffff;    // (the exporter's largest one has no room for the rounding)
+        }
         const uint32_t half[8] = {v[0] | v[1] << 20, v[1] >> 12 | v[2] << 8 | v[3] << 28, v[3] >> 4 | v[4] << 16,
                                   v[4] >> 16 | v[5] << 4 | v[6] << 24, v[6] >> 8 | v[7] << 12};
         memcpy(dst, half, 32);
@@ -362,8 +397,11 @@ static void c1_part(void *arg, int part)
     mmrt_s3_c1_t a = j->a;
     a.groups = e - b;
     if (a.bias_q) a.bias_q += (size_t)b * 64;
-    for (int t = 0; t < j->T; t++)
+    const uint32_t each = a.groups * (j->C + j->C / 16 + 40);
+    for (int t = 0; t < j->T; t++) {
+        if (!(t & 3)) fetch(core, (j->T - t) * each);
         mmrt_s3_conv1x1_row(j->y + (size_t)t * j->N + b * 16, j->x + (size_t)t * j->stride * j->C, w, &a);
+    }
     mmrt_s3_stage_us[core] += t1 - t0;
     mmrt_s3_c1_us[core] += esp_timer_get_time() - t1;
 }
@@ -372,40 +410,21 @@ void mmrt_s3_conv1x1(const int8_t *x, int T_in, int C, const int8_t *w, int wfmt
                      int stride, int shift, int relu, int8_t *y, int T_out)
 {
     (void)T_in;
-    if (S.active) {  // consume this layer's weights from the streamer's slots, in order
-        const int groups = N / 16;
-        if (bias) pack_bias(bias, N, s_bias_q);
-        for (int g0 = 0; g0 < groups;) {
-            xSemaphoreTake(S.full_slots, portMAX_DELAY);
-            int si = S.consumed % NSLOT;
-            int ng = S.desc[si].ng;
-            if (S.desc[si].op != S.op_seq || S.desc[si].g0 != g0) abort();  // executor/streamer out of step
-            int64_t t0 = esp_timer_get_time();
-            mmrt_s3_c1_t a = {bias ? s_bias_q + (size_t)g0 * 64 : NULL, C / 16 - 1, ng, shift, relu};
-            for (int t = 0; t < T_out; t++)
-                mmrt_s3_conv1x1_row(y + (size_t)t * N + g0 * 16, x + (size_t)t * stride * C, S.slot[si], &a);
-            mmrt_s3_c1_us[1] += esp_timer_get_time() - t0;
-            S.consumed++;
-            xSemaphoreGive(S.free_slots);
-            g0 += ng;
-        }
-        S.op_seq++;
-        return;
-    }
     mmrt_s3_init();
 #ifdef MMRT_S3_HEAP_BUFFERS
     if (!s_wstage0) abort();  // no staging buffer: mmrt_s3_init() could not allocate it
 #endif
-    const int two = mmrt_s3_cores == 2 && s_wstage1;
+    const int two = mmrt_s3_cores == 2 && s_wstage1 && s_go;
     const int groups = N / 16;
     const size_t group_bytes = (size_t)C * 16;
     int per_buf = (int)(W_STAGE_BYTES / group_bytes);  // groups one staging buffer holds
     int chunk = two ? 2 * per_buf : per_buf;
     if (chunk > groups) chunk = groups;
-    if (bias) pack_bias(bias, N, s_bias_q);
+    if (chunk > BIAS_GROUPS) chunk = BIAS_GROUPS;
     for (int g0 = 0; g0 < groups; g0 += chunk) {
         int ng = groups - g0 < chunk ? groups - g0 : chunk;
-        c1_job_t job = {{bias ? s_bias_q + (size_t)g0 * 64 : NULL, C / 16 - 1, ng, shift, relu},
+        if (bias) pack_bias(bias + g0 * 16, ng * 16, s_bias_q, 0);
+        c1_job_t job = {{bias ? s_bias_q : NULL, C / 16 - 1, ng, shift, relu},
                         y + g0 * 16, x, w, wfmt, g0, N, C, stride, T_out};
         if (two && ng > 1)
             run_parts(c1_part, &job);
@@ -423,20 +442,34 @@ typedef struct {
 // Depthwise output frames [b, e) written to ydst (frame b first, rows C bytes apart):
 // the tensor itself, or a fused op's SRAM tile.
 //
-// (A frame-loop-in-assembly variant with two-tap software pipelining, mmrt_s3_dw_rows,
-// was tried and removed: no faster end to end -- depthwise is bus-bound -- and on two
-// cores it rarely (~1e-3 per call) produced one wrong 32-bit word in an output row. The
-// same loop with a nop before the loop end, or unpipelined, was clean; see
-// mmrt/README.md and the `dwstress` command.)
+// (BabyTalk tried a loop with two taps under way at a time and gave it up: on two cores it rarely produced one wrong 32-bit word.
+// So do other loops, this one included, at the core voltage that ESP-IDF sets: see mmrt_s3_voltage.)
 static void dw_frames(const dw_job_t *j, int b, int e, int8_t *ydst)
 {
-    mmrt_s3_dw_t a = {0, j->C, j->C / 16, j->K * 16, j->shift, j->relu};
-    for (int t = b; t < e; t++) {
-        int start = t * j->stride - j->pad;  // input frame of tap 0
+    const int s1 = j->shift - 1;
+    if (j->K > 41 || j->relu || s1 < 0 || s1 > 12) {
+        mmrt_s3_dw_t a = {0, j->C, j->C / 16, j->K * 16, j->shift, j->relu};
+        for (int t = b; t < e; t++) {
+            int start = t * j->stride - j->pad;  // input frame of tap 0
+            int k0 = start < 0 ? -start : 0;
+            int k1 = start + j->K > j->T_in ? j->T_in - start : j->K;
+            a.nk = k1 - k0;
+            mmrt_s3_dw_row(ydst + (size_t)(t - b) * j->C, j->x + (size_t)(start + k0) * j->C, j->w + k0 * 16, &a);
+        }
+        return;
+    }
+    mmrt_s3_dwt_t a = {0, j->C, j->C / 16, j->K * 16, j->shift, 1, (j->stride - 1) * j->C, 0x01010101u << (s1 / 2), 0x01010101u << (s1 - s1 / 2)};
+    for (int t = b; t < e; t += a.frames) {
+        int start = t * j->stride - j->pad;
         int k0 = start < 0 ? -start : 0;
         int k1 = start + j->K > j->T_in ? j->T_in - start : j->K;
         a.nk = k1 - k0;
-        mmrt_s3_dw_row(ydst + (size_t)(t - b) * j->C, j->x + (size_t)(start + k0) * j->C, j->w + k0 * 16, &a);
+        a.frames = 1;
+        if (a.nk == j->K) {  // and all that follow without a border
+            const int last = (j->T_in - j->K + j->pad) / j->stride;
+            a.frames = (last < e - 1 ? last : e - 1) - t + 1;
+        }
+        mmrt_s3_dw_tile(ydst + (size_t)(t - b) * j->C, j->x + (size_t)(start + k0) * j->C, j->w + k0 * 16, &a);
     }
 }
 
@@ -456,69 +489,160 @@ static void dw_part(void *arg, int part)
 // runs half A then B per tile, core 1 B then A, so they tend to read different banks.
 
 typedef struct {
-    dw_job_t dw;         // dw.y unused
-    int8_t *y;           // 1x1 output [T][N]
+    dw_job_t dw;         // dw.y unused; dw.w NULL: no depthwise layer before, the 1x1 reads dw.x itself (a block's shortcut)
+    int8_t *y;           // output [T][N]
     int N, T;
     const int8_t *w;     // the 1x1 weights as the model has them
     int wfmt;
     int8_t *wA, *wB;     // where their two halves go
     mmrt_s3_c1_t aA, aB;  // groups [0, aA.groups) in wA, the rest in wB
+    const int8_t *end_a, *end_s;  // not NULL: the end of a block in the same go, y = relu(a * s + what the 1x1 gives)
+    mmrt_s3_tail_t end;
+    int sums;            // add up every output channel for the mean that follows
+    int gap_x, gap_y;    // frames: the first half lies so much further up, the second half so much further down
+    int back;            // the tiles from the middle to both ends, else from the ends to the middle
+    int beat;            // the weights lie row by row in both buffers, not half of the groups in each
 } fused_job_t;
+
+// One layer goes one way, the next one the other way: it begins with what the one before wrote last, and that is still in the cache.
+static int s_back;
+
+// Two cores that read out of the same 64 KB block of the SRAM hold each other up (a load takes 1.96 cycles instead of 1.04). The two buffers for the weights
+// lie in two such blocks. When every group of weights is spread over both of them, row by row, both cores can read all of them at any time (see mmrt_s3_c1_beat).
+#define BEAT_ROWS (256 * 16 / 2)   // bytes of a group in each buffer
+
+// Column sums of a fused op's output, QACC as it is stored, for each core
+static DRAM_ATTR uint8_t s_sums[2][TILE_C / 16 * 64] __attribute__((aligned(16)));
 
 // Each core loads one half of the weights (A core 0, B core 1). A tile's first pass uses a core's own half, so it is only
 // before its first second pass that it may have to wait for the other half.
 static void fused_load(const fused_job_t *j, int half)
 {
     const int64_t t0 = esp_timer_get_time();
-    if (half) wload(j->wB, j->w, j->wfmt, j->dw.C, j->aA.groups, j->aB.groups, 1);
-    else wload(j->wA, j->w, j->wfmt, j->dw.C, 0, j->aA.groups, 0);
+    const int g0 = half ? j->aA.groups : 0, ng = half ? j->aB.groups : j->aA.groups;
+    if (j->beat) {
+        uint32_t *pairs = (uint32_t *)s_tile[half];
+        const size_t gb = mmrt_wgroup_bytes(256, MMRT_W_CB4);
+        for (int g = g0; g < g0 + ng; g++) {
+            const uint8_t *src = (const uint8_t *)j->w + g * gb;
+            mmrt_s3_cb4_pairs(pairs, (const int8_t *)src);
+            mmrt_s3_cb4_beat(j->wA + g * BEAT_ROWS, j->wB + g * BEAT_ROWS, src + 256, pairs, 256 / 32);
+        }
+    } else {
+        wload(half ? j->wB : j->wA, j->w, j->wfmt, j->dw.C, g0, ng, half);
+    }
     mmrt_s3_stage_us[half] += esp_timer_get_time() - t0;
 }
 
 static void fused_part(void *arg, int part)
 {
     fused_job_t *j = (fused_job_t *)arg;
-    const int core = part == 1, C = j->dw.C;
+    const int core = part == 1, side = core ? 1 : -1, C = j->dw.C, N = j->N, dw = j->dw.w != NULL;
+    dw_job_t d = j->dw;
+    d.x += side * j->gap_x * C;
     int b, e, both = 0;
     fused_load(j, core);
     if (part < 0) fused_load(j, 1), both = 1;
     else xSemaphoreGive(s_half[core]);
     part_range(j->T, part, &b, &e);
     int8_t *tile = s_tile[core];
-    for (int t0 = b; t0 < e; t0 += TILE) {
-        int t1 = t0 + TILE < e ? t0 + TILE : e;
-        dw_frames(&j->dw, t0, t1, tile);
-        for (int pass = 0; pass < 2; pass++) {
-            int useB = pass ^ core;
-            if (pass && !both) xSemaphoreTake(s_half[!core], portMAX_DELAY), both = 1;
-            const mmrt_s3_c1_t *a = useB ? &j->aB : &j->aA;
-            if (!a->groups) continue;
-            const int8_t *w = useB ? j->wB : j->wA;
-            int col = useB ? j->aA.groups * 16 : 0;
-            for (int t = t0; t < t1; t++)
-                mmrt_s3_conv1x1_row(j->y + (size_t)t * j->N + col, tile + (size_t)(t - t0) * C, w, a);
+    const uint32_t each_dw = dw ? C / 16 * (30 + 3 * j->dw.K) : 0, each_c1 = N / 16 * (C + C / 16 + 40);  // cycles for a frame, about
+    const int F = e - b, tiles = (F + TILE - 1) / TILE, down = j->back != core;      // tiles of the same size, for both cores: they shall begin each one together
+#define TILE_AT(k) (b + F * (k) / tiles)
+    int todo = e - b;
+    for (int i = 0; i < tiles; i++) {
+        const int k = down ? tiles - 1 - i : i, t0 = TILE_AT(k), t1 = TILE_AT(k + 1);
+        uint32_t left = todo * (each_dw + each_c1);
+        todo -= t1 - t0;
+        fetch(core, left);
+        if (dw) dw_frames(&d, t0, t1, tile);
+        left -= (t1 - t0) * each_dw;
+        if (i < tiles - 1) {                             // what the next tile needs and this one has not read
+            const int s = d.stride, K = d.K, n0 = down ? TILE_AT(k - 1) : t1, n1 = down ? t0 : TILE_AT(k + 2);
+            int r0 = n0 * s - d.pad, r1 = (n1 - 1) * s - d.pad + K;
+            if (down && r1 > t0 * s - d.pad) r1 = t0 * s - d.pad;
+            if (!down && r0 < (t1 - 1) * s - d.pad + K) r0 = (t1 - 1) * s - d.pad + K;
+            if (r0 < 0) r0 = 0;
+            if (r1 > d.T_in) r1 = d.T_in;
+            order(2 * core + 1, d.x + (size_t)r0 * C, d.x + (size_t)(r1 > r0 ? r1 : r0) * C);
         }
+        if (j->end_a) order(2 * core, j->end_a + (size_t)t0 * N, j->end_a + (size_t)t1 * N);
+        const int8_t *in = dw ? tile : d.x + (size_t)t0 * d.stride * C;
+        const size_t in_step = dw ? C : j->dw.stride * C;
+        int8_t *y = j->y + (t0 + side * j->gap_y) * N, *out = j->end_a ? tile : y;
+        const int n = t1 - t0, all = both && j->beat;        // all outputs in one go, or a core's own half first: the other one may not be there yet
+        for (int k = 0; k < (all ? 1 : 2); k++) {
+            const int half = k ? !core : core, g0 = half && !all ? j->aA.groups : 0, ng = all ? N / 16 : half ? j->aB.groups : j->aA.groups;
+            if (k && !both) xSemaphoreTake(s_half[!core], portMAX_DELAY), both = 1;
+            if (!ng) continue;                               // 16 outputs: one half has none
+            const int some = all ? 1 : 2;                    // frames between two looks at what the cache could fetch
+            mmrt_s3_c1b_t a = {s_bias_q + g0 * 64, ng, j->aA.shift, j->aA.relu ? 0 : 0x80808080u, some, in_step, N - ng * 16,
+                               j->wA + g0 * BEAT_ROWS, j->wB + g0 * BEAT_ROWS};
+            for (int f = 0; f < n; f += some) {
+                fetch(core, left - (k * n + f) * (all ? each_c1 : each_c1 / 2));
+                int8_t *to = out + (size_t)f * N + g0 * 16;
+                const int8_t *from = in + f * in_step;
+                if (a.frames > n - f) a.frames = n - f;
+                if (j->beat) mmrt_s3_c1_beat(to, from, &a);
+                else for (int q = 0; q < a.frames; q++) mmrt_s3_conv1x1_row(to + (size_t)q * N, from + q * in_step, half ? j->wB : j->wA, half ? &j->aB : &j->aA);
+            }
+        }
+        if (j->end_a)
+            for (int t = 0; t < t1 - t0; t++)
+                mmrt_s3_tail_row(y + (size_t)t * N, j->end_a + (size_t)(t0 + t) * N, j->end_s, tile + (size_t)t * N, &j->end);
+        if (j->sums) mmrt_s3_colsums(y, t1 - t0, N, s_sums[core]);
     }
+    s_orders[2 * core].n = s_orders[2 * core + 1].n = 0;     // too late now
     if (!both) xSemaphoreTake(s_half[!core], portMAX_DELAY);  // a part without frames: the count must be even again
 }
 
 int mmrt_s3_fuse = 1;
 
-int mmrt_s3_dw_pw(const int8_t *x, int T_in, int C, const int8_t *dw_w, int K, int stride, int pad, int dw_shift,
-                  int dw_relu, const int8_t *pw_w, int pw_wfmt, const int32_t *bias, int N, int pw_shift, int pw_relu, int8_t *y,
-                  int T)
+static int in_beat(int C, int N, const int8_t *w, int wfmt) { return C == 256 && N <= 256 && wfmt == MMRT_W_CB4 && !((uintptr_t)w & 15); }
+
+static int fused_fits(int C, int N)
 {
     const int G = N / 16, gA = G / 2;
     const size_t gb = (size_t)C * 16;
-    if (!mmrt_s3_fuse || S.active || C > TILE_C || (size_t)(G - gA) * gb > W_STAGE_BYTES ||
-        (size_t)gA * gb > W_STAGE_BYTES || K < 3)
-        return 0;
-    if (mmrt_s3_init()) return 0;  // falls back to the unfused ops
-    if (bias) pack_bias(bias, N, s_bias_q);
+    return mmrt_s3_fuse && C <= TILE_C && G <= BIAS_GROUPS && (size_t)(G - gA) * gb <= W_STAGE_BYTES && !mmrt_s3_init();
+}
+
+int mmrt_s3_dw_pw(const int8_t *x, int gap_x, int T_in, int C, const int8_t *dw_w, int K, int stride, int pad, int dw_shift,
+                  int dw_relu, const int8_t *pw_w, int pw_wfmt, const int32_t *bias, int N, int pw_shift, int pw_relu, int8_t *y,
+                  int gap_y, int T, int sums)
+{
+    const int gA = N / 32;
+    if (K < 3 || !fused_fits(C, N) || (sums && N > TILE_C) || ((gap_x || gap_y) && mmrt_s3_cores < 2)) return 0;  // falls back to the unfused ops
+    if (gap_x) {                                         // each half's first frames beyond the gap, to its own side of it
+        const int h = T / 2, left = h < pad ? h : pad, right = T - h < pad ? T - h : pad;
+        int8_t *at = (int8_t *)x + (size_t)h * C;
+        memcpy(at - gap_x * C, at + gap_x * C, (size_t)right * C);
+        memcpy(at + (gap_x - left) * C, at - (gap_x + left) * C, (size_t)left * C);
+    }
+    const int beat = in_beat(C, N, pw_w, pw_wfmt);
+    if (bias || beat) pack_bias(bias, N, s_bias_q, beat && pw_shift ? 1 << (pw_shift - 1) : 0);
+    if (sums) memset(s_sums, 0, sizeof(s_sums));
     fused_job_t j = {{x, dw_w, NULL, T_in, C, K, stride, pad, dw_shift, dw_relu, T},
                      y, N, T, pw_w, pw_wfmt, s_wstage0, s_wstage1,
                      {bias ? s_bias_q : NULL, C / 16 - 1, gA, pw_shift, pw_relu},
-                     {bias ? s_bias_q + (size_t)gA * 64 : NULL, C / 16 - 1, G - gA, pw_shift, pw_relu}};
+                     {bias ? s_bias_q + (size_t)gA * 64 : NULL, C / 16 - 1, N / 16 - gA, pw_shift, pw_relu},
+                     .beat = beat, .sums = sums, .gap_x = gap_x, .gap_y = gap_y, .back = s_back = gap_x ? 1 : gap_y ? 0 : !s_back};
+    run_parts(fused_part, &j);
+    return 1;
+}
+
+int mmrt_s3_pw_tail(const int8_t *x, int C, int stride, const int8_t *w, int wfmt, const int32_t *bias, int N, int shift, int relu,
+                    const int8_t *a, const int8_t *s, int s_shift, int T, int8_t *y)
+{
+    const int gA = N / 32;
+    if (N > TILE_C || !fused_fits(C, N)) return 0;
+    const int beat = in_beat(C, N, w, wfmt);
+    if (bias || beat) pack_bias(bias, N, s_bias_q, beat && shift ? 1 << (shift - 1) : 0);
+    fused_job_t j = {{x, NULL, NULL, T * stride, C, 1, stride, 0, 0, 0, T},
+                     y, N, T, w, wfmt, s_wstage0, s_wstage1,
+                     {bias ? s_bias_q : NULL, C / 16 - 1, gA, shift, relu},
+                     {bias ? s_bias_q + (size_t)gA * 64 : NULL, C / 16 - 1, N / 16 - gA, shift, relu},
+                     a, s, {N / 16, s_shift, 1}, .beat = beat, .back = s_back = !s_back};
     run_parts(fused_part, &j);
     return 1;
 }
@@ -615,21 +739,27 @@ static void unpack_qacc(const uint8_t *q, int32_t *out)
     }
 }
 
-static inline int64_t floordiv64(int64_t a, int64_t b) { return a >= 0 ? a / b : -((-a + b - 1) / b); }
-
 void mmrt_s3_mean(const int8_t *x, int T, int C, int e_in, int e_out, int8_t *y)
 {
     static DRAM_ATTR uint8_t q[64] __attribute__((aligned(16)));
+    const mmrt_mean_t m = mmrt_mean_of(T, e_in - e_out);
     int32_t sums[16];
-    int k = e_in - e_out;  // value = sum * 2^k / T, rounded half up (as mmrt_mean_ref)
     for (int g = 0; g < C / 16; g++) {
         mmrt_s3_colsum16(x + g * 16, T, C, q);
         unpack_qacc(q, sums);
-        for (int i = 0; i < 16; i++) {
-            int64_t num = k >= 0 ? (int64_t)sums[i] << k : sums[i], den = k >= 0 ? T : (int64_t)T << -k;
-            int64_t v = floordiv64(2 * num + den, 2 * den);
-            y[g * 16 + i] = v > 127 ? 127 : (v < -128 ? -128 : (int8_t)v);
-        }
+        for (int i = 0; i < 16; i++) y[g * 16 + i] = mmrt_mean8(sums[i], &m);
+    }
+}
+
+// The same out of the sums that mmrt_s3_dw_pw() kept
+void mmrt_s3_mean_of_sums(int T, int C, int e_in, int e_out, int8_t *y)
+{
+    const mmrt_mean_t m = mmrt_mean_of(T, e_in - e_out);
+    int32_t a[16], b[16];
+    for (int g = 0; g < C / 16; g++) {
+        unpack_qacc(s_sums[0] + g * 64, a);
+        unpack_qacc(s_sums[1] + g * 64, b);
+        for (int i = 0; i < 16; i++) y[g * 16 + i] = mmrt_mean8(a[i] + b[i], &m);
     }
 }
 

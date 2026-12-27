@@ -25,8 +25,15 @@ int mmrt_s3_init(void);
 void mmrt_s3_deinit(void);
 // MMRT_S3_HEAP_BUFFERS builds: take the staging buffers (MMRT_S3_BUFFER_BYTES, one block,
 // 16-aligned) from `get` and hand them back through `put` in mmrt_s3_deinit().
-#define MMRT_S3_BUFFER_BYTES (2 * 32 * 1024 + 2 * 16 * 256)
+#define MMRT_S3_BUFFER_BYTES (2 * 32 * 1024)
 void mmrt_s3_set_buffer_provider(void *(*get)(size_t bytes), void (*put)(void));
+
+// Raises the voltage of the chip's digital part at 240 MHz by so many steps of about 21 mV over what ESP-IDF chose for this chip (0: back to that), never
+// over ESP-IDF's own limit of 1.3 V. Returns how many it could add. See mmrt_s3.c for why: without it a result is wrong now and then.
+int mmrt_s3_voltage(int steps);
+
+// What the next big layer will read from the PSRAM: the cache fetches it while the layer before is still computed. Call it before each op.
+void mmrt_s3_ahead(const void *w, size_t n);
 
 // Diagnostic: cycles per VSMULAS (16 MACs) of the 1x1 row kernel on the calling core.
 float mmrt_s3_c1_bench(int groups, int C, int frames, int where);
@@ -64,22 +71,18 @@ void mmrt_s3_mean(const int8_t *x, int T, int C, int e_in, int e_out, int8_t *y)
 
 // Fused depthwise -> 1x1 (the depthwise output stays in SRAM tiles). Returns 0 if the
 // shapes don't fit (then run the two ops separately). Same results as the two kernels.
+// y may be x: then one of the two lies with a gap of `pad` frames or more to either side of the middle (mmrt.c, "layers that
+// write over their own input").
 extern int mmrt_s3_fuse;
-int mmrt_s3_dw_pw(const int8_t *x, int T_in, int C, const int8_t *dw_w, int K, int stride, int pad, int dw_shift,
+int mmrt_s3_dw_pw(const int8_t *x, int gap_x, int T_in, int C, const int8_t *dw_w, int K, int stride, int pad, int dw_shift,
                   int dw_relu, const int8_t *pw_w, int pw_wfmt, const int32_t *bias, int N, int pw_shift, int pw_relu, int8_t *y,
-                  int T);
+                  int gap_y, int T, int sums);  // sums: also add up every channel for the mean that follows (N <= 256)
+void mmrt_s3_mean_of_sums(int T, int C, int e_in, int e_out, int8_t *y);  // that mean, without reading the layer again
 
-// Weight streaming for short inputs (see mmrt_s3.c): the executor lists its 1x1 ops in
-// execution order and brackets the run with begin/end; begin returns 0 when streaming
-// isn't used (long input, one core, ...), and the kernels then run as usual.
-typedef struct {
-    const int8_t *w;
-    int wfmt;
-    int C, N;
-} mmrt_s3_stream_op_t;
-extern int mmrt_s3_stream_max_T;  // input frames; 0 disables
-int mmrt_s3_stream_begin(const mmrt_s3_stream_op_t *ops, int n_ops, int T_in);
-void mmrt_s3_stream_end(void);
+// A block's shortcut and its end in one pass: y = relu(sat8(round(a * s >> s_shift) + conv1x1(x))). s may be NULL, y may be a. The shortcut's
+// output never leaves the SRAM. Returns 0 if the shapes don't fit.
+int mmrt_s3_pw_tail(const int8_t *x, int C, int stride, const int8_t *w, int wfmt, const int32_t *bias, int N, int shift, int relu,
+                    const int8_t *a, const int8_t *s, int s_shift, int T, int8_t *y);
 
 #ifdef __cplusplus
 }
