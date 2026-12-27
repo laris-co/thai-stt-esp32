@@ -47,6 +47,8 @@ int mmrt_dwconv_p4(const int8_t *x, int T_in, int C, const int8_t *w, int K, int
 // if it can't take this call -- then use the portable kernel
 int mmrt_dwconv2d_p4(const int8_t *x, int H, int W, int C, const int8_t *w, int K, int stride, int pad,
                      int shift, int relu, int8_t *y, int Ho, int Wo);
+// the mean over time on the P4's vector unit (as mmrt_mean_ref, which it checks itself against first): 0, or -1 if it can't take this call
+int mmrt_mean_p4(const int8_t *x, int T, int C, int e_in, int e_out, int8_t *y);
 // 1 if the vector dot product matches C's on a range of lengths (checked once, before use)
 int mmrt_dot_p4_check(void);
 // 1 if the P4's 1x1 group kernel matches the same arithmetic in C (checked once, before use)
