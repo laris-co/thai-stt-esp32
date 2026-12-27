@@ -359,7 +359,6 @@ def main():
     say = Log(f"{out}/log.txt")
     say(a)
     torch.manual_seed(1)
-    torch.set_float32_matmul_precision("high")
     if where == "cuda":
         os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")  # batches of many sizes fit better
         torch.backends.cudnn.benchmark = False
@@ -371,7 +370,7 @@ def main():
     sets = [Set(name, forbidden) for name in names]
     hours = sum(s.hours() * weight for s, weight in zip(sets, weights))
     total = a.steps or int(hours * 3600 / a.seconds * 1.06 * a.epochs)
-    say("; ".join(f"{s.name} {len(s.n)} clips {s.hours():.1f} h x{weight:g}" for s, weight in zip(sets, weights)))
+    say("; ".join(f"{s.name} {len(s.n)} clips {s.hours():.2f} h x{weight:g}" for s, weight in zip(sets, weights)))
     say(f"{hours:.0f} h an epoch, about {total} steps")
 
     mel = load_mel(where)
@@ -406,7 +405,7 @@ def main():
     parameters, slow, fast = list(net.parameters()), numbers_of(average), numbers_of(net)
     sums = torch.zeros(3, device=where)  # of loss, second loss and gradient
     usual = None  # size of the gradient
-    heard, rested, started, lap = 0.0, 0.0, time.time(), time.time()
+    heard, rested, started, lap, begun = 0.0, 0.0, time.time(), time.time(), step
     net.train()
     while step < total:
         rate = a.lr * min(1, (step + 1) / a.warm) * (0.5 + 0.5 * math.cos(math.pi * min(1, step / total))) + 1e-6
@@ -442,7 +441,7 @@ def main():
         if usual is None:
             usual = float(sums[2])
         if step % 50 == 0:
-            means = (sums / 50).tolist()
+            means = (sums / min(50, step - begun)).tolist()  # fewer after a break
             sums.zero_()
             usual, now = means[2], time.time()
             if step % 250 == 0 or step < 400:

@@ -14,11 +14,13 @@ Letters wrong per 100, in recordings and sentences that the training has not see
 | `board`: the same with 4-bit weights, as the chip computes it | 10.7 | 6.8 |
 | `board` with the language model: this is what lies in `../model/` | 8.3 | 4.7 |
 
-FLEURS has 1021 clips in its test set; those longer than 20 seconds are left out.
+FLEURS has 1021 clips in its test set; those longer than 20 seconds are left out. The table was measured on a Mac. A rounded network turns the smallest difference in
+the sound features into another text now and then, so another computer finds slightly other numbers for `board`: a server with an NVIDIA GPU gave 10.7 and 6.9, with the
+language model 8.3 and 4.8. The same goes for the numbers in the log of a training: do not read much into 0.2 more or less.
 
 ## From nothing to a file for the board
 
-You need Linux or macOS, Python 3.12, a C compiler, `curl`, 120 GB of disk, and for the two trainings an NVIDIA GPU.
+You need Linux or macOS, Python 3.12, a C compiler, `curl`, 125 GB of disk, and for the two trainings an NVIDIA GPU.
 
 ```bash
 cd training
@@ -37,7 +39,7 @@ python texts.py work/texts/scb.txt work/texts/scb.zip   # sentences for the lang
 python texts.py work/texts/wiki.txt work/texts/wiki/20231101.th/*.parquet
 python lm.py build work/thai-stt.lm --text train:4 work/texts/scb.txt:1 work/texts/wiki.txt:0.2
 
-./measure.sh board work/thai-stt.lm                     # the table above, and how it copes with noise, echo and silence
+./measure.sh board work/thai-stt.lm                     # its rows of the table above, and how it copes with noise, echo and silence
 python ../tools/pc.py work/runs/board/model.mmrt work/thai-stt.lm ../test/speech/1.wav
 ```
 
@@ -47,25 +49,29 @@ What the steps took:
 
 | Step | Time | Memory | Where |
 |---|---|---|---|
-| `prep.py fleurs` | 16 s | 1 GB | server with 72 ARM cores |
-| `prep.py porjai` | 1 min 41 s | 0.6 GB for each process | the same, `W=32` |
-| `prep.py cv22` | 2 min 26 s | 0.6 GB for each process | the same, `W=32` |
-| `prep.py noise nothing` | 3 s and 33 s | 3 GB | the same, without its GPU |
+| `prep.py fleurs` | 16 s | 1.3 GB | server with 72 ARM cores |
+| `prep.py porjai` | 1 min 41 s | 11 GB | the same, with 32 processes: `W=32 python prep.py porjai` |
+| `prep.py cv22` | 2 min 26 s | 1.4 GB | the same, `W=32` |
+| `prep.py noise nothing` | 8 s | 5.5 GB | the same, with its GPU |
 | `train.py full`: 27,810 steps, 911 hours of sound an epoch | 1 h 41 min | 11.6 GB on the GPU | the same, one data centre GPU |
 | `train.py board`: 6000 steps | 30 min | 10.2 GB on the GPU | the same |
-| `texts.py`, both | 33 s | 2.3 GB | Mac with 18 cores |
-| `lm.py build` | 2 min | 18 GB | the same |
-| `measure.sh` | 2 min | 3 GB | the same, on its GPU |
+| `texts.py`, both | 33 s | 4.4 GB | the same |
+| `lm.py build` | 2 min 50 s | 13 GB | the same; on a Mac 2 min and 18 GB |
+| `measure.sh` | 1 min 36 s | 3 GB | the same, with its GPU |
 
 - The memory on the GPU was measured in the first 150 steps; the last line of a log says it for the whole training. It depends on `--seconds`, the sound in one
   step: with 300 instead of 1000, `full` took 3.7 GB, but we do not know how good the network gets that way. `--gb` sets a limit.
+- Everything big lands in `work/`. If your large disk is elsewhere, make `work` a link to a folder there before you begin.
 - `--workers` are the processes that prepare the sound. With too few of them the GPU waits.
-- A training that was interrupted goes on when you start the same command again.
-- On a GPU with other work on it, the training rests in between, so that the others keep their speed.
+- A training that was interrupted goes on from its last exam (`--every`) when you start the same command again.
+- On a GPU with other work on it, the training rests in between, so that the others keep their speed. The log says for how long: `others on the GPU 0%, rested 0 s`.
+- `measure.sh` tries the language model with five weights. The board uses `STT_WEIGHT` and `STT_BONUS` in `../components/thai_stt/stt.h`.
 
 Your numbers will not be exactly ours, even with the same commands. When we trained, FLEURS had 173 clips more (parts of recordings that are too long, with
-labels from another recogniser), and another recogniser chose the pieces for `nothing`: four of five are the same. We tried both choices in trainings of 1200 steps:
-the letters wrong differed by at most 0.25 per 100 on the dev sets, and of 100 sounds that neither had heard, 9 (our choice) and 10 (this one) became text.
+labels from NECTEC's Pathumma), and Genius-Tree's Pruksa chose the pieces for `nothing`: four of five are the same. We tried both choices in trainings of 1200 steps:
+the letters wrong differed by at most 0.25 per 100 on the dev sets, but this choice wrote something for a few more noises: 13 instead of 9 of 100 sounds, 6 instead of
+5 of 100 pieces of music. The scripts were tidied up after our training. Since then every step has run again from the first line on, but the two trainings only for up
+to 1200 steps, not to their end.
 
 ## With your own recordings
 
@@ -106,7 +112,8 @@ The numbers in these two commands show how it is written. They are not measured 
 
 Sentences of the sets for exams are taken out of everything that the network and the language model learn from, also out of your recordings.
 
-The language model can learn your words, too. Write sentences with them into a file, one per line, and give them a weight when you build it:
+The language model can learn your words, too. Write sentences with them into a file, one per line, and give them a weight when you build it. Write as people speak:
+numbers and times in words, no English letters, no space after every word. `texts.py` leaves out what does not fit; look into its output.
 
 ```bash
 python texts.py work/texts/my_words.txt my_words.txt
@@ -120,7 +127,9 @@ Not tried yet. These parts know Thai:
 - `thai_text.py`: how a label is written, and what a label may contain.
 - `units.py` learns the 512 word pieces from the prepared labels, `tables.py` writes them into the C code. The number 512 is fixed.
 - `fetch.sh` and `prep.py` name the Thai parts of FLEURS (`th_th`) and Common Voice (`th`); both have many other languages.
-- For the screen: the font (`../tools/font.py`) and the places where a line may end (`breaks.py`).
+- `texts.py` leaves out sentences with Latin, Chinese and some other letters.
+- On the board: the font (`../tools/font.py`), the places where a line may end (`breaks.py`), the words on the screen, and the list of grunts that it does not show
+  (`nobody()` in `../components/thai_stt/listen.h`).
 
 ## What is what
 

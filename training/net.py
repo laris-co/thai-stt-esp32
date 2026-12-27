@@ -1,3 +1,4 @@
+# Parts after tlack/babytalk, export/ at 25c9a73: MIT, Copyright (c) 2026 Thomas Lackner, ../components/thai_stt/mmrt/LICENSE
 """Citrinet-256 in plain PyTorch: NVIDIA's English weights fit in, and MMRT can run the result on a chip.
 
 80 bands of a log-mel spectrogram go in, a frame every 10 ms. A score for every word piece comes out, every 80

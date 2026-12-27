@@ -268,8 +268,8 @@ def nothing(pool):
     nothing.
 
     Who says that nobody speaks? NVIDIA's English network, the one that the training begins with. It writes
-    letters for Thai speech, too: 6 to 9 a second, and in 97 to 99 of 100 pieces of speech more than the 1.5
-    that are allowed here. A Thai network that was trained without this set would be a worse judge: it sorts out
+    letters for Thai speech, too: 6 to 10 a second, and in 99 of 100 pieces of speech more than the 1.5 that
+    are allowed here. A Thai network that was trained without this set would be a worse judge: it sorts out
     just the noises in which it hears words, and those are the ones to learn from."""
     from hear import device, greedy, listen
     from net import Mel, english

@@ -1,3 +1,4 @@
+# Parts after tlack/babytalk, export/ at 25c9a73: MIT, Copyright (c) 2026 Thomas Lackner, ../components/thai_stt/mmrt/LICENSE
 """The network as the chip computes it: 8-bit activations, weights of 8 bits or 16 levels, every scale a power of two.
 
 Chip(net)    folds the batch norms into the weights. forward() then gives the same whole numbers as the C code
