@@ -24,7 +24,7 @@ docker build -t thai-stt-k230-nncase .            # nncase 2.11.0 and its simula
 ./nncase.sh ./kpu.py engine                       # first: the boards' engine on this PC, checked against the boards' checksums
 ./nncase.sh ./kpu.py onnx                         # the network in floating point, against the engine
 ./nncase.sh ./kpu.py compile t1031 1031           # build/t1031.kmodel, for 1031 sound features: 10.3 s. 2 minutes, 2.9 GB of memory
-./nncase.sh ./kpu.py hear t1031                   # the five recordings in the simulator. 2 minutes
+./nncase.sh ./kpu.py hear t1031                   # the five recordings in the simulator. 1 to 2 minutes
 ./nncase.sh ./kpu.py compile t501 501             # the same for 5 s
 ./nncase.sh ./kpu.py errors t501 --noises 4       # the 84 sounds, against what was said. 13 minutes
 ./nncase.sh ./kpu.py layers                       # single layers in the simulator, against exact arithmetic
@@ -38,9 +38,9 @@ rest. [engine.c](engine.c) is our engine as a PC program that shows every layer 
 not enough: 86 operations were left to the processor, the file had 18 MB, and nncase said nothing about it. `kpu.py` gives it eight searchers instead, which are
 done within seconds, on two processors as well. And it stops if anything is left to the processor.
 
-**Two runs of `compile` do not give quite the same file.** nncase measures the steps of the 8-bit numbers anew every time. In two files for 5 s, 16 bytes were
-different. With them the scores were the same for two of the five recordings and 0.3 to 0.4 apart, in the mean, for the other three. The texts were the same.
-With our own steps (`--steps model`, see below) every run gave the same bytes.
+**Two runs of `compile` do not give quite the same file.** nncase measures the steps of the 8-bit numbers anew every time. Of three files for 5 s, any two were
+different in 4 to 16 bytes. With two of them the 84 sounds had 196 and 197 wrong letters, and 83 of the texts were the same. With our own steps
+(`--steps model`, see below) every run gave the same bytes.
 
 ## What runs where
 
@@ -59,9 +59,9 @@ With our own steps (`--steps model`, see below) every run gave the same bytes.
 
 ## Scores and texts
 
-The five recordings of the bench, each filled up to 10.3 s. The scores reach from -64 to 63.5. The table has the mean and the largest difference from the
-engine's scores for the same input. Beside the KPU stand two networks computed on the PC. "Halves to even" is our engine with one thing changed: a number
-exactly between two steps goes to the even one, not to the upper one.
+The five recordings of [bench](../../bench/), each filled up to 10.3 s. The scores reach from -64 to 63.5. The table has the mean and the largest difference
+from the engine's scores for the same input. Beside the KPU stand two networks computed on the PC. "Halves to even" is our engine with one thing changed: a
+number exactly between two steps goes to the even one, not to the upper one.
 
 | recording | halves to even | floating point | **KPU**, simulated | the KPU's text |
 |---|---|---|---|---|
@@ -96,7 +96,8 @@ loudness. Letters that the text has wrong, against what was said. Everybody gets
 
 - For "KPU, 8 bits" nncase finds the steps of the numbers itself: it looks at the smallest and the largest number of every layer in four recordings.
 - "KPU, our steps" (`--steps model`) takes them out of our `.mmrt` file and needs no recordings. That is worse: 18 letters more, where mere chance would give
-  about 8 more or less, and 64 more without the search, where chance would give 15.
+  about 8 more or less, and 64 more without the search, where chance would give 15. Rounding alone can do that: with halves to even, our own engine has 221
+  wrong.
 - Our steps are powers of two and count from -128, even where no number is below zero. nncase's are finer, 1.9 times in the middle.
 - Two of the four sentences are also among the recordings that nncase looks at. The other two by themselves: 21 letters wrong with the engine, 26 with nncase's
   steps, 33 with ours.
@@ -120,7 +121,7 @@ arithmetic.
 - With our steps its bytes count from -128. It adds the 128 in a floating-point number of 16 bits, which knows only eighths there, and halves go to the even
   number. So 3.47 becomes 4 and 2.5 becomes 2. The engine makes 3 of both.
 - What a 1x1 layer gives to an addition stays a floating-point number of 16 bits. The engine rounds it to 8 bits first.
-- The sigmoid's straight lines are up to half a step away from the curve.
+- The sigmoid's straight lines are up to 0.6 of a step away from the curve.
 
 ## How long could it take? Two estimates
 
@@ -148,12 +149,13 @@ Is that model any good? [yardstick.py](yardstick.py) puts networks for pictures 
 | ours, 10.3 s | 2,848 | 43 | nothing | 13.0 ms | ? | ? |
 
 For the first two the model comes within a tenth of the maker's numbers. For YOLOv8n-pose it is 2.6 times too fast. Ours lies between them: nothing is left to
-the processor, but there are 43 parts to start.
+the processor, but there are 43 parts to start, and what they hand on goes through the common memory.
 
 **2.** This one only counts: our multiplications, done as fast as in the last column of that table.
 
 **What we would expect** for the network: 12 to 35 ms for 10.3 s of sound, 7 to 21 ms for 5 s. That is the first estimate, once as good as for the first two
-networks and once as bad as for the other two. Even the longest time of the second estimate is less than a hundredth of the sound's own length.
+networks and once as bad as for the other two. Neither estimate knows what else uses the common memory at the same time. Even the longest time of the second one
+is less than a hundredth of the sound's own length.
 
 ## For a program on a board
 
