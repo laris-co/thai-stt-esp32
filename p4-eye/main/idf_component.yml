@@ -1,0 +1,4 @@
+dependencies:
+  idf: ">=5.5"
+  espressif/esp32_p4_eye: "~2.0.3"
+  espressif/esp-dsp: "1.8.2"      # the FFT of the sound features

@@ -1,0 +1,34 @@
+# The same board in Home Assistant: every text becomes the state of a sensor. The sound still stays on the board.
+#   cp es3c28p/secrets.yaml.example es3c28p/secrets.yaml      and fill it in
+#   esphome run es3c28p/home-assistant.yaml                   the first time over USB, later also over Wi-Fi (then without the models)
+
+packages:
+  board: !include thai-stt.yaml
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+api:
+  encryption:
+    key: !secret api_key
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+text_sensor:
+  - platform: template
+    id: last_text
+    name: Text
+    icon: mdi:text-recognition
+
+thai_stt:
+  on_text:                              # x = the text, seconds = length of the sound, took = seconds of computing
+    - if:
+        condition:
+          lambda: return !x.empty();
+        then:
+          - text_sensor.template.publish:
+              id: last_text
+              state: !lambda return x;

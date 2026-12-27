@@ -1,0 +1,9 @@
+# 16 MB of flash, the same on both boards. There are two places for the app, so that it can be updated over a network. The models change over USB only.
+# Name,   Type, SubType, Offset,   Size
+nvs,      data, nvs,     0x9000,   0x6000
+otadata,  data, ota,     0xF000,   0x2000
+phy_init, data, phy,     0x11000,  0x1000
+app0,     app,  ota_0,   0x20000,  0x1E0000
+app1,     app,  ota_1,   0x200000, 0x1E0000
+words,    data, 0x41,    0x3E0000, 0x420000
+model,    data, 0x40,    0x800000, 0x600000

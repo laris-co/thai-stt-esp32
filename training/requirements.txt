@@ -1,0 +1,10 @@
+# Tested with Python 3.12 and the versions behind the names
+numpy>=2       # 2.5.5
+torch          # 2.14.1 and 2.16.0; on an ARM processor without a GPU only 2.14.1 can train
+sentencepiece  # 0.2.3
+soundfile      # 0.14.0
+soxr           # 1.2.0
+rapidfuzz      # 4.0.1
+pyarrow        # 27.0.0
+huggingface_hub  # for fetch.sh
+# only for breaks.py: pythainlp

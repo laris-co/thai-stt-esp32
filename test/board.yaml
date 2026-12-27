@@ -1,0 +1,46 @@
+# The ES3C28P in Espressif's emulator: the same chip, flash and PSRAM, and stand-ins for what the emulator lacks. emulator.sh puts this file in the place of
+# es3c28p/board.yaml; the app itself (es3c28p/thai-stt.yaml) is the real one.
+esphome:
+  includes: ["${test}/emulator.h"]
+  on_boot:
+    - priority: -300
+      then:
+        - lambda: emulator::begin(id(stt), id(lcd), id(touch), id(sound), {id(menu_btn), id(auto_btn), id(single_btn), id(turn_btn)}, &id(turned), "http://10.0.2.2:8099");
+
+esp32:
+  board: esp32-s3-devkitc-1
+  variant: esp32s3
+  flash_size: 16MB
+  partitions: ../partitions.csv
+  framework:
+    type: esp-idf
+
+psram:
+  mode: octal
+  speed: 80MHz
+
+logger:
+  level: INFO
+  hardware_uart: UART0
+
+ethernet:                               # the only way for sound into the emulator and for pictures out of it
+  type: OPENETH
+
+external_components:
+  - source:
+      type: local
+      path: ${test}
+    components: [stand_in]
+
+stand_in:
+
+display:
+  - platform: stand_in
+    id: lcd
+    update_interval: never
+    auto_clear_enabled: false
+
+touchscreen:
+  - platform: stand_in
+    id: touch
+    display: lcd

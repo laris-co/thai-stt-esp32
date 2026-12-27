@@ -1,0 +1,12 @@
+.esphome/
+secrets.yaml
+__pycache__/
+build/
+managed_components/
+sdkconfig
+sdkconfig.old
+dependencies.lock
+*.pyc
+.DS_Store
+test/.build/
+test/out/

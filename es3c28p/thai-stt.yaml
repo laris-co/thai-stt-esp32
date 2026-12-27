@@ -1,0 +1,229 @@
+# Thai speech to text on the Freenove/LCDWiki ES3C28P: ESP32-S3, 16 MB flash, 8 MB PSRAM, 2.8" touch screen, microphone, loudspeaker.
+# Needs no server and no network. Over USB, with everything the board needs:
+#
+#   esphome run es3c28p/thai-stt.yaml
+#
+#   (no hand)               speak: it begins and ends by itself, the text appears while you speak
+#   finger on the screen    speak: what is said meanwhile is written down. Works in a loud room, too
+#   tap on the screen       the microphone closed / open. Closed means closed: a finger on the screen does not open it
+#   the three bars          for a few seconds the buttons: listening without a finger, one sentence at a time, the bell, the strip with CPU and memory, turn the screen
+# All of it is kept over a restart. A bell rings when a text stands there for good.
+#
+# What to do with the text: on_text below. As it is here, the text goes out over the USB cable and nowhere else, and the sound goes nowhere at all.
+# home-assistant.yaml sends it to Home Assistant, too.
+
+substitutions:
+  lab: "false"                          # "true": every recording goes out over USB with its text (tools/lab.py), to find out why a word is wrong
+
+esphome:
+  name: thai-stt
+  friendly_name: Thai STT
+  on_boot:
+    - priority: 500                     # before the microphone starts: what is closed is closed from the first moment on
+      then:
+        - lambda: |-
+            id(stt)->hands_free(id(hands_free));
+            id(stt)->mute(id(closed));
+    - priority: -200
+      then:
+        - lambda: |-
+            id(lvgl_comp)->set_rotation(id(turned));
+            id(stt)->single(id(single));
+            id(stt)->strip(id(strip));
+            if (id(sound)->is_failed()) id(stt)->broken("the microphone did not start");
+            id(stt)->screen(id(page_stt)->obj, {id(font_31), id(font_25), id(font_21), id(font_18)}, 40);
+
+packages:
+  board: !include board.yaml
+
+external_components:
+  - source:
+      type: local
+      path: ../components
+    components: [thai_stt, i2s_duplex]
+
+# ---- the recogniser and what somebody has chosen ----
+thai_stt:
+  id: stt
+  model: ../model/thai-stt.mmrt
+  language_model: ../model/thai-stt.lm
+  lab: ${lab}
+  on_text:                              # x = the text, seconds = length of the sound, took = seconds of computing
+    - lambda: |-
+        if (!x.empty()) puts(("text: " + x).c_str());           // over the USB cable
+  on_done:
+    - lambda: if (id(bell)) id(sound)->ring();
+  on_change:
+    - lambda: id(closed) = id(stt)->mute();
+
+i2s_duplex:                             # its pins are in board.yaml
+  id: sound
+  on_data:
+    - lambda: id(stt)->feed(x, n);
+
+preferences:
+  flash_write_interval: 1s              # not once a minute: a closed microphone stays closed, also when somebody pulls the plug right after closing it
+
+globals:
+  - { id: hands_free, type: bool, restore_value: true, initial_value: "true" }
+  - { id: bell, type: bool, restore_value: true, initial_value: "true" }
+  - { id: single, type: bool, restore_value: true, initial_value: "false" }          # one sentence at a time, instead of what was said within 3 s as one text
+  - { id: strip, type: bool, restore_value: true, initial_value: "true" }
+  - { id: closed, type: bool, restore_value: true, initial_value: "false" }
+  - { id: turned, type: int, restore_value: true, initial_value: "90" }
+
+# ---- the screen: components/thai_stt/screen.h draws it, here are only the buttons ----
+script:
+  - id: name_buttons
+    then:
+      - lambda: |-
+          const auto name = [](lv_obj_t *button, lv_obj_t *label, const char *what, bool on) {
+            lv_label_set_text(label, thai_stt::ThaiStt::shaped(std::string(what) + (on ? "\nเปิด" : "\nปิด")).c_str());
+            lv_obj_set_style_bg_color(button, lv_color_hex(on ? 0x1E7F4F : 0x3A4A4D), LV_PART_MAIN);
+          };
+          name(id(auto_btn), id(auto_lbl), "ฟังเอง", id(hands_free));
+          name(id(single_btn), id(single_lbl), "ทีละประโยค", id(single));
+          name(id(bell_btn), id(bell_lbl), "เสียงติ๊ง", id(bell));
+          name(id(strip_btn), id(strip_lbl), "CPU RAM", id(strip));
+          lv_label_set_text(id(turn_lbl), thai_stt::ThaiStt::shaped("หมุน\nจอ").c_str());
+  - id: show_buttons
+    mode: restart
+    then:
+      - script.execute: name_buttons
+      - lvgl.widget.show: menu_box
+      - delay: 8s
+      - lvgl.widget.hide: menu_box
+
+font:
+  - file: ../components/thai_stt/font/SarabunForms-Medium.ttf
+    id: font_31
+    size: 31
+    bpp: 4
+    # the last codes are the forms of the Thai marks that thai_text.h picks, and three icons (tools/font.py puts them into the font)
+    glyphs: &thai_glyphs " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~กขฃคฅฆงจฉชซฌญฎฏฐฑฒณดตถทธนบปผฝพฟภมยรฤลฦวศษสหฬอฮฯะัาำิีึืฺุู฿เแโใไๅๆ็่้๊๋์ํ๎๏๐๑๒๓๔๕๖๗๘๙๚๛\uF708\uF709\uF70A\uF70B\uF70D\uF70E\uF70F\uF710\uF718\uF719\uF71A\uF71B\uF72C\uF731\uF734\uF735\uF736\uF737\uF747\uF748\uF749\uF74A\uF74B\uF74C\uF74D\uF7B8\uF7B9\uF7BA\uF7C8\uF7C9\uF7CA\uF7CB\uF7CC\uF7D8\uF7D9\uF7DA\uF7DB\uF7DC\uF0C9\uF130\uF131"
+  - { file: ../components/thai_stt/font/SarabunForms-Medium.ttf, id: font_25, size: 25, bpp: 4, glyphs: *thai_glyphs }
+  - { file: ../components/thai_stt/font/SarabunForms-Medium.ttf, id: font_21, size: 21, bpp: 4, glyphs: *thai_glyphs }
+  - { file: ../components/thai_stt/font/SarabunForms-Medium.ttf, id: font_18, size: 18, bpp: 4, glyphs: *thai_glyphs }
+
+lvgl:
+  id: lvgl_comp
+  displays: lcd
+  touchscreens: touch
+  rotation: 90
+  buffer_size: 50%                      # from 50% up it lies in PSRAM: the fast RAM is for the recogniser
+  default_font: montserrat_14
+  style_definitions:
+    - id: plain
+      radius: 0
+      border_width: 0
+      shadow_width: 0
+    - id: choice
+      radius: 6
+      border_width: 0
+      shadow_width: 0
+      bg_color: 0x3A4A4D
+  pages:
+    - id: page_stt
+      bg_color: 0x0B1F22
+      bg_opa: COVER
+      pad_all: 0
+      radius: 0
+      border_width: 0
+      widgets:
+        - button:                       # the left end of the state line
+            id: menu_btn
+            styles: plain
+            align: TOP_LEFT
+            width: 40
+            height: 34
+            bg_opa: TRANSP
+            on_click:
+              - if:
+                  condition:
+                    lambda: return lv_obj_has_flag(id(menu_box), LV_OBJ_FLAG_HIDDEN);
+                  then:
+                    - script.execute: show_buttons
+                  else:
+                    - script.stop: show_buttons
+                    - lvgl.widget.hide: menu_box
+            widgets:
+              - label: { align: CENTER, text: "\uF0C9", text_font: font_25, text_color: 0xFFFFFF }
+        - obj:
+            id: menu_box
+            styles: plain
+            hidden: true
+            align: BOTTOM_MID
+            width: 100%
+            height: 184
+            pad_all: 6
+            bg_color: 0x000000
+            bg_opa: COVER
+            scrollable: false
+            layout:
+              type: grid
+              grid_columns: [FR(1), FR(1)]
+              grid_rows: [FR(1), FR(1), FR(1)]
+              pad_row: 6
+              pad_column: 6
+            widgets:
+              - button:
+                  id: auto_btn
+                  styles: choice
+                  grid_cell_column_pos: 0
+                  grid_cell_row_pos: 0
+                  grid_cell_x_align: STRETCH
+                  grid_cell_y_align: STRETCH
+                  on_click:
+                    - lambda: id(hands_free) = !id(hands_free); id(stt)->hands_free(id(hands_free));
+                    - script.execute: show_buttons
+                  widgets:
+                    - label: { id: auto_lbl, align: CENTER, text: "", text_align: CENTER, text_font: font_18, text_color: 0xFFFFFF }
+              - button:
+                  id: single_btn
+                  styles: choice
+                  grid_cell_column_pos: 1
+                  grid_cell_row_pos: 0
+                  grid_cell_x_align: STRETCH
+                  grid_cell_y_align: STRETCH
+                  on_click:
+                    - lambda: id(single) = !id(single); id(stt)->single(id(single));
+                    - script.execute: show_buttons
+                  widgets:
+                    - label: { id: single_lbl, align: CENTER, text: "", text_align: CENTER, text_font: font_18, text_color: 0xFFFFFF }
+              - button:
+                  id: bell_btn
+                  styles: choice
+                  grid_cell_column_pos: 0
+                  grid_cell_row_pos: 1
+                  grid_cell_x_align: STRETCH
+                  grid_cell_y_align: STRETCH
+                  on_click:
+                    - lambda: id(bell) = !id(bell); if (id(bell)) id(sound)->ring();
+                    - script.execute: show_buttons
+                  widgets:
+                    - label: { id: bell_lbl, align: CENTER, text: "", text_align: CENTER, text_font: font_18, text_color: 0xFFFFFF }
+              - button:
+                  id: strip_btn
+                  styles: choice
+                  grid_cell_column_pos: 1
+                  grid_cell_row_pos: 1
+                  grid_cell_x_align: STRETCH
+                  grid_cell_y_align: STRETCH
+                  on_click:
+                    - lambda: id(strip) = !id(strip); id(stt)->strip(id(strip));
+                    - script.execute: show_buttons
+                  widgets:
+                    - label: { id: strip_lbl, align: CENTER, text: "", text_align: CENTER, text_font: font_18, text_color: 0xFFFFFF }
+              - button:
+                  id: turn_btn
+                  styles: choice
+                  grid_cell_column_pos: 0
+                  grid_cell_column_span: 2
+                  grid_cell_row_pos: 2
+                  grid_cell_x_align: STRETCH
+                  grid_cell_y_align: STRETCH
+                  on_click:
+                    - lambda: id(turned) = (id(turned) + 90) % 360; id(lvgl_comp)->set_rotation(id(turned));
+                    - script.execute: show_buttons
+                  widgets:
+                    - label: { id: turn_lbl, align: CENTER, text: "", text_align: CENTER, text_font: font_18, text_color: 0xFFFFFF }

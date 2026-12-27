@@ -1,0 +1,29 @@
+CONFIG_IDF_TARGET="esp32p4"
+# ESP32-P4-EYE: chip v3.x, 16 MB flash, 32 MB PSRAM, the log on the USB socket marked "Debug"
+# CONFIG_ESP32P4_SELECTS_REV_LESS_V3 is not set
+CONFIG_ESP32P4_REV_MIN_301=y
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_ESPTOOLPY_FLASHMODE_QIO=y
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="../partitions.csv"
+# with its usual log the bootloader is a little too big for the place before the partition table
+CONFIG_BOOTLOADER_LOG_LEVEL_WARN=y
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_SPEED_200M=y
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+CONFIG_COMPILER_OPTIMIZATION_PERF=y
+CONFIG_FREERTOS_HZ=1000
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=6144
+# The engine reads weights and layers from PSRAM in long runs: a big cache with long lines waits less.
+CONFIG_CACHE_L2_CACHE_256KB=y
+CONFIG_CACHE_L2_CACHE_LINE_128B=y
+# The Thai letters are drawn from the font file itself, in any size. Their pictures need more room than LVGL's own 64 KB: main/lv_mem_psram.c
+CONFIG_LV_FONT_MONTSERRAT_14=y
+CONFIG_LV_USE_TINY_TTF=y
+CONFIG_LV_USE_CUSTOM_MALLOC=y
+CONFIG_BSP_LCD_DRAW_BUF_HEIGHT=32
+# LVGL would compile its examples and demos, too: only longer building.
+CONFIG_LV_BUILD_EXAMPLES=n
+CONFIG_LV_BUILD_DEMOS=n
+# How busy both cores are, for the strip on the screen.
+CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS=y

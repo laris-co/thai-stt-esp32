@@ -1,0 +1,86 @@
+# The Freenove/LCDWiki ES3C28P: ESP32-S3, 16 MB flash, 8 MB PSRAM, 2.8" screen with touch, microphone, loudspeaker. Only what is soldered where:
+# what the board does with it is in thai-stt.yaml. For another ESP32-S3 with 16 MB of flash, 8 MB of octal PSRAM, an LVGL screen and a microphone write a
+# file like this one, with the same ids: lcd, touch, sound.
+
+esphome:
+  on_boot:
+    - priority: -300
+      then:
+        - lambda: if (id(codec)->is_failed()) id(stt)->broken("the sound chip does not answer");
+
+esp32:
+  board: esp32-s3-devkitc-1
+  variant: esp32s3
+  flash_size: 16MB
+  partitions: ../partitions.csv
+  framework:
+    type: esp-idf
+
+psram:
+  mode: octal
+  speed: 80MHz
+
+logger:
+  level: INFO
+
+i2c:
+  id: bus_a
+  sda: GPIO16
+  scl: GPIO15
+
+spi:
+  clk_pin: GPIO12
+  mosi_pin: GPIO11
+  miso_pin: GPIO13
+
+output:
+  - platform: ledc
+    pin: GPIO45
+    id: backlight_pwm
+
+light:
+  - platform: monochromatic
+    id: backlight
+    name: Backlight
+    output: backlight_pwm
+    restore_mode: ALWAYS_ON
+
+display:
+  - platform: ili9xxx
+    model: ILI9341
+    id: lcd
+    cs_pin: GPIO10
+    dc_pin: GPIO46
+    data_rate: 40MHz
+    invert_colors: true
+    color_order: BGR
+    update_interval: never
+    auto_clear_enabled: false
+
+touchscreen:
+  - platform: ft63x6
+    id: touch
+    i2c_id: bus_a
+    display: lcd
+
+audio_dac:
+  - platform: es8311
+    id: codec
+    i2c_id: bus_a
+    address: 0x18
+    use_mclk: true
+    use_microphone: false               # this is about a digital microphone; the board has an analog one
+    mic_gain: 36DB
+    sample_rate: 16000
+    bits_per_sample: 16bit
+
+i2s_duplex:                             # ESPHome's own microphone and speaker would take turns
+  id: sound
+  mclk_pin: GPIO4
+  bclk_pin: GPIO5
+  lrclk_pin: GPIO7
+  din_pin: GPIO6
+  dout_pin: GPIO8
+  amplifier_pin:
+    number: GPIO1
+    inverted: true
