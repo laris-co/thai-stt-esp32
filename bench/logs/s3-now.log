@@ -1,0 +1,117 @@
+ESP-ROM:esp32s3-20210327
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0x15 (USB_UART_CHIP_RESET),boot:0xa (SPI_FAST_FLASH_BOOT)
+Saved PC:0x4037a16c
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2820,len:0x14dc
+load:0x403c8700,len:0xc68
+load:0x403cb700,len:0x2ec0
+entry 0x403c8900
+I (24) boot: ESP-IDF v5.5.6-787-g3da43e9ec1b 2nd stage bootloader
+I (24) boot: compile time Dec 27 2026 14:23:10
+I (25) boot: chip revision: v0.2
+I (25) boot.esp32s3: Boot SPI Speed : 80MHz
+I (25) boot.esp32s3: SPI Mode       : DIO
+I (25) boot.esp32s3: SPI Flash Size : 16MB
+I (26) boot: Partition Table:
+I (26) boot: ## Label            Usage          Type ST Offset   Length
+I (26) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (26) boot:  1 phy_init         RF data          01 01 00011000 00001000
+I (27) boot:  2 app0             factory app      00 00 00020000 001e0000
+I (27) boot:  3 words            Unknown data     01 41 003e0000 00420000
+I (28) boot:  4 model            Unknown data     01 40 00800000 00600000
+I (28) boot:  5 clips            Unknown data     01 42 00e00000 00200000
+I (29) esp_image: segment 0: paddr=00020020 vaddr=3c020020 size=0f730h ( 63280) map
+I (40) esp_image: segment 1: paddr=0002f758 vaddr=3fc95a00 size=008c0h (  2240) load
+I (41) esp_image: segment 2: paddr=00030020 vaddr=42000020 size=18c8ch (101516) map
+I (60) esp_image: segment 3: paddr=00048cb4 vaddr=3fc962c0 size=03c74h ( 15476) load
+I (63) esp_image: segment 4: paddr=0004c930 vaddr=40378000 size=0d9a8h ( 55720) load
+I (76) esp_image: segment 5: paddr=0005a2e0 vaddr=50000000 size=00020h (    32) load
+I (82) boot: Loaded app from partition at offset 0x20000
+I (83) octal_psram: vendor id    : 0x0d (AP)
+I (83) octal_psram: dev id       : 0x02 (generation 3)
+I (83) octal_psram: density      : 0x03 (64 Mbit)
+I (84) octal_psram: good-die     : 0x01 (Pass)
+I (84) octal_psram: Latency      : 0x01 (Fixed)
+I (84) octal_psram: VCC          : 0x01 (3V)
+I (84) octal_psram: SRF          : 0x01 (Fast Refresh)
+I (84) octal_psram: BurstType    : 0x01 (Hybrid Wrap)
+I (85) octal_psram: BurstLen     : 0x01 (32 Byte)
+I (85) octal_psram: Readlatency  : 0x02 (10 cycles@Fixed)
+I (85) octal_psram: DriveStrength: 0x00 (1/1)
+I (85) MSPI Timing: Enter psram timing tuning
+I (86) esp_psram: Found 8MB PSRAM device
+I (86) esp_psram: Speed: 80MHz
+I (87) cpu_start: Multicore app
+I (374) esp_psram: SPI SRAM memory test OK
+I (382) cpu_start: Pro cpu start user code
+I (382) cpu_start: cpu freq: 240000000 Hz
+I (382) app_init: Application information:
+I (383) app_init: Project name:     thai-stt-bench
+I (383) app_init: App version:      1
+I (383) app_init: Compile time:     Dec 27 2026 14:23:05
+I (383) app_init: ELF file SHA256:  08d7f5088...
+I (383) app_init: ESP-IDF:          v5.5.6-787-g3da43e9ec1b
+I (383) efuse_init: Min chip rev:     v0.0
+I (383) efuse_init: Max chip rev:     v0.99 
+I (384) efuse_init: Chip rev:         v0.2
+I (384) heap_init: Initializing. RAM available for dynamic allocation:
+I (384) heap_init: At 3FC9BC38 len 0004DAD8 (310 KiB): RAM
+I (384) heap_init: At 3FCE9710 len 00005724 (21 KiB): RAM
+I (384) heap_init: At 600FE000 len 00001FE8 (7 KiB): RTCRAM
+I (385) esp_psram: Adding pool of 8192K of PSRAM memory to heap allocator
+I (386) spi_flash: detected chip: generic
+I (386) spi_flash: flash io: dio
+I (386) sleep_gpio: Configure to isolate all GPIO pins in sleep state
+I (386) sleep_gpio: Enable automatic switching of GPIO sleep configuration
+I (387) main_task: Started on CPU0
+I (387) esp_psram: Reserving pool of 32K of internal memory for DMA/internal allocations
+I (388) main_task: Calling app_main()
+BENCH core voltage 0 steps up
+I (388) main_task: Returned from app_main()
+BENCH START esp32s3 v0.2 240 MHz, flash dio, words in flash, weights in two blocks, free 238 KB inside, then 73 KB (largest piece 31 KB), 653 KB PSRAM, 5 clips, 7 runs
+FIRST short 198 ms
+TEXT short ฝนตกอย่างหนักมากขึ้น
+TEXT middle คุณบอกฉันได้ไหมว่ามันเจ็บที่ไหน
+TEXT long ฉันจองโรงแรมในบาหลีประเทศอินโดนีเซียสำหรับวันหยุดนี้ฝนตกอย่างหนักมากเมื่อคืนนี้
+TEXT middle-noise คุณบอกฉันได้ไหมว่ามันเจ็บที่ไหน
+TEXT long-noise ฉันจองโรงแรมในบลีประเทศอินโดนีเซียสำหรับวันนี้ฝนตกอย่างหนักมากไม่เคย
+BENCH short run 0 samples 36800 ahead 97 left 4.0 net 181.1 text 11.6 all 196.7 ms crc 64acf06f words f8e295f1
+BENCH middle run 0 samples 74304 ahead 196 left 5.9 net 314.5 text 12.2 all 332.6 ms crc 30db36cb words ec1e4904
+BENCH long run 0 samples 164800 ahead 435 left 11.8 net 627.1 text 32.1 all 670.9 ms crc bcc78cc6 words c4e7394e
+BENCH middle-noise run 0 samples 74304 ahead 197 left 5.9 net 314.7 text 12.9 all 333.4 ms crc e2569f49 words ec1e4904
+BENCH long-noise run 0 samples 164800 ahead 436 left 11.8 net 626.2 text 52.9 all 691.0 ms crc e53b9cf4 words e2d455a8
+BENCH short run 1 samples 36800 ahead 97 left 4.0 net 181.4 text 11.7 all 197.2 ms crc 64acf06f words f8e295f1
+BENCH middle run 1 samples 74304 ahead 196 left 5.9 net 314.9 text 12.2 all 333.0 ms crc 30db36cb words ec1e4904
+BENCH long run 1 samples 164800 ahead 435 left 11.8 net 626.0 text 32.1 all 669.9 ms crc bcc78cc6 words c4e7394e
+BENCH middle-noise run 1 samples 74304 ahead 197 left 5.9 net 314.6 text 12.9 all 333.4 ms crc e2569f49 words ec1e4904
+BENCH long-noise run 1 samples 164800 ahead 436 left 11.8 net 626.7 text 52.9 all 691.4 ms crc e53b9cf4 words e2d455a8
+BENCH short run 2 samples 36800 ahead 97 left 4.0 net 182.1 text 11.7 all 197.9 ms crc 64acf06f words f8e295f1
+BENCH middle run 2 samples 74304 ahead 196 left 5.9 net 314.6 text 12.2 all 332.6 ms crc 30db36cb words ec1e4904
+BENCH long run 2 samples 164800 ahead 435 left 11.8 net 626.3 text 32.1 all 670.2 ms crc bcc78cc6 words c4e7394e
+BENCH middle-noise run 2 samples 74304 ahead 197 left 5.9 net 314.9 text 12.9 all 333.6 ms crc e2569f49 words ec1e4904
+BENCH long-noise run 2 samples 164800 ahead 436 left 11.8 net 626.2 text 52.9 all 691.0 ms crc e53b9cf4 words e2d455a8
+BENCH short run 3 samples 36800 ahead 97 left 4.0 net 181.4 text 11.7 all 197.2 ms crc 64acf06f words f8e295f1
+BENCH middle run 3 samples 74304 ahead 196 left 5.9 net 314.9 text 12.2 all 333.0 ms crc 30db36cb words ec1e4904
+BENCH long run 3 samples 164800 ahead 435 left 11.8 net 626.0 text 32.1 all 669.9 ms crc bcc78cc6 words c4e7394e
+BENCH middle-noise run 3 samples 74304 ahead 197 left 5.9 net 314.6 text 12.9 all 333.4 ms crc e2569f49 words ec1e4904
+BENCH long-noise run 3 samples 164800 ahead 436 left 11.8 net 626.7 text 52.9 all 691.4 ms crc e53b9cf4 words e2d455a8
+BENCH short run 4 samples 36800 ahead 97 left 4.0 net 182.1 text 11.7 all 197.9 ms crc 64acf06f words f8e295f1
+BENCH middle run 4 samples 74304 ahead 196 left 5.9 net 314.6 text 12.2 all 332.6 ms crc 30db36cb words ec1e4904
+BENCH long run 4 samples 164800 ahead 435 left 11.8 net 626.3 text 32.1 all 670.2 ms crc bcc78cc6 words c4e7394e
+BENCH middle-noise run 4 samples 74304 ahead 197 left 5.9 net 314.9 text 12.9 all 333.6 ms crc e2569f49 words ec1e4904
+BENCH long-noise run 4 samples 164800 ahead 436 left 11.8 net 626.2 text 52.9 all 691.0 ms crc e53b9cf4 words e2d455a8
+BENCH short run 5 samples 36800 ahead 97 left 4.0 net 181.4 text 11.7 all 197.2 ms crc 64acf06f words f8e295f1
+BENCH middle run 5 samples 74304 ahead 196 left 5.9 net 314.9 text 12.2 all 333.0 ms crc 30db36cb words ec1e4904
+BENCH long run 5 samples 164800 ahead 435 left 11.8 net 626.0 text 32.1 all 669.9 ms crc bcc78cc6 words c4e7394e
+BENCH middle-noise run 5 samples 74304 ahead 197 left 5.9 net 314.6 text 12.9 all 333.4 ms crc e2569f49 words ec1e4904
+BENCH long-noise run 5 samples 164800 ahead 436 left 11.8 net 626.7 text 52.9 all 691.4 ms crc e53b9cf4 words e2d455a8
+BENCH short run 6 samples 36800 ahead 97 left 4.0 net 182.1 text 11.7 all 197.9 ms crc 64acf06f words f8e295f1
+BENCH middle run 6 samples 74304 ahead 196 left 5.9 net 314.6 text 12.2 all 332.6 ms crc 30db36cb words ec1e4904
+BENCH long run 6 samples 164800 ahead 435 left 11.8 net 626.3 text 32.1 all 670.2 ms crc bcc78cc6 words c4e7394e
+BENCH middle-noise run 6 samples 74304 ahead 197 left 5.9 net 314.9 text 12.9 all 333.6 ms crc e2569f49 words ec1e4904
+BENCH long-noise run 6 samples 164800 ahead 436 left 11.8 net 626.2 text 52.9 all 691.0 ms crc e53b9cf4 words e2d455a8
+BENCH 35 runs, 0 of them unlike the first of their recording
+BENCH DONE, least free 31 KB inside, 651 KB PSRAM, stack left 9220
