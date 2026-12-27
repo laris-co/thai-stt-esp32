@@ -98,7 +98,8 @@ static int8_t *s_wstage0;
 static DRAM_ATTR int8_t s_wstage0[W_STAGE_BYTES] __attribute__((aligned(16)));
 #endif
 static int8_t *s_wstage1;  // heap: mmrt_s3_init(), else on first use
-static DRAM_ATTR uint8_t s_bias_q[64 * 48] __attribute__((aligned(16)));  // up to 768 outputs
+#define BIAS_GROUPS 48        // 768 outputs at a time
+static DRAM_ATTR uint8_t s_bias_q[64 * BIAS_GROUPS] __attribute__((aligned(16)));
 
 int mmrt_s3_stage = 1;
 int mmrt_s3_cores = 2;
@@ -415,10 +416,11 @@ void mmrt_s3_conv1x1(const int8_t *x, int T_in, int C, const int8_t *w, int wfmt
     int per_buf = (int)(W_STAGE_BYTES / group_bytes);  // groups one staging buffer holds
     int chunk = two ? 2 * per_buf : per_buf;
     if (chunk > groups) chunk = groups;
-    if (bias) pack_bias(bias, N, s_bias_q, 0);
+    if (chunk > BIAS_GROUPS) chunk = BIAS_GROUPS;
     for (int g0 = 0; g0 < groups; g0 += chunk) {
         int ng = groups - g0 < chunk ? groups - g0 : chunk;
-        c1_job_t job = {{bias ? s_bias_q + (size_t)g0 * 64 : NULL, C / 16 - 1, ng, shift, relu},
+        if (bias) pack_bias(bias + g0 * 16, ng * 16, s_bias_q, 0);
+        c1_job_t job = {{bias ? s_bias_q : NULL, C / 16 - 1, ng, shift, relu},
                         y + g0 * 16, x, w, wfmt, g0, N, C, stride, T_out};
         if (two && ng > 1)
             run_parts(c1_part, &job);
@@ -598,7 +600,7 @@ static int fused_fits(int C, int N)
 {
     const int G = N / 16, gA = G / 2;
     const size_t gb = (size_t)C * 16;
-    return mmrt_s3_fuse && C <= TILE_C && (size_t)(G - gA) * gb <= W_STAGE_BYTES && !mmrt_s3_init();
+    return mmrt_s3_fuse && C <= TILE_C && G <= BIAS_GROUPS && (size_t)(G - gA) * gb <= W_STAGE_BYTES && !mmrt_s3_init();
 }
 
 int mmrt_s3_dw_pw(const int8_t *x, int gap_x, int T_in, int C, const int8_t *dw_w, int K, int stride, int pad, int dw_shift,

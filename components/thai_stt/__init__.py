@@ -72,8 +72,8 @@ CONFIG_SCHEMA = cv.All(
             # to find out why a word is wrong: every recording with its text goes out over USB
             cv.Optional(CONF_LAB, default=False): cv.boolean,
             # the chip's core gets so many steps of about 21 mV more than ESP-IDF gives it at 240 MHz, up to ESP-IDF's own limit of 1.3 V. Without
-            # them a result is wrong now and then: the engine's vector loops ask for more than other programs (mmrt/mmrt_s3.c, mmrt_s3_voltage)
-            cv.Optional(CONF_VOLTAGE_STEPS, default=2): cv.int_range(min=0, max=3),
+            # them a layer has a wrong number now and then: the engine's loops ask for more than other programs (mmrt/mmrt_s3.c, mmrt_s3_voltage)
+            cv.Optional(CONF_VOLTAGE_STEPS, default=0): cv.int_range(min=0, max=3),
         }
     ).extend(cv.COMPONENT_SCHEMA),
     cv.has_exactly_one_key(CONF_MODEL, CONF_MODEL_URL),

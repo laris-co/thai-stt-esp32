@@ -32,7 +32,7 @@ python3 bench.py show new.log logs/s3-start.log                                 
 Seven runs of five recordings say little about mistakes that are rare. Four more builds look for them, and a new inner loop passes all of them on the board
 before it goes in:
 
-- `-DRUNS=150` runs every recording so often. `bench.py show` then says how many runs gave something else.
+- `-DRUNS=150` runs every recording so often. The chip counts how many runs gave something else than the first one, and `bench.py show` does so, too.
 - `-DWRITES=1`: meanwhile another task writes into the flash all the time (the partition `nvs`). A finished app does so now and then for its settings, and the
   chip stops both cores and their cache for that, wherever they are.
 - `-DLENGTHS=1`: a recording of every length from 0.2 to 10.3 s, in steps of 10 ms, against the scores that the plain C code gives on a computer.
@@ -56,9 +56,9 @@ engine that is too low now and then: a layer comes out with a wrong number. `-DS
 The test is harder than real use. With real recordings the version before the [work on speed](https://github.com/laris-co/thai-stt-esp32/issues/17) gave 750 of
 750 results right at ESP-IDF's voltage. A loop that was tried on the way, and is not in here, gave 2 of 1,085 wrong.
 
-So the finished app and the benchmark ask for two steps more, one of them in reserve, and never for more than the 1.3 V where ESP-IDF stops, too
-(`mmrt_s3_voltage()`). The app's option is `voltage_steps`, the benchmark's `-DVOLTAGE=`; with 0 everything stays as ESP-IDF sets it. The core's power goes up by
-about 7 %; that is computed, not measured. All this is known from one board. If the soak test finds something on yours at two steps, please
+Two steps more, one of them in reserve, take care of it: `voltage_steps: 2` in the finished app, `-DVOLTAGE=2` in the benchmark. It never gets more than the
+1.3 V where ESP-IDF stops, too (`mmrt_s3_voltage()`). Whoever says nothing gets the voltage that ESP-IDF sets. The core's power goes up by about 7 % with two
+steps; that is computed, not measured. All this is known from one board. If the soak test finds something on yours at two steps, please
 [tell us](https://github.com/laris-co/thai-stt-esp32/issues).
 
 ## Read it

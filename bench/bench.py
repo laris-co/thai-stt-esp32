@@ -155,13 +155,16 @@ def read(log):
         c["sum"][m[9].decode(), m[10].decode(), bool(m[11])] += 1
     if not out:
         sys.exit(f"{log}: no runs in it")
+    if b"BENCH DONE" not in data:
+        sys.exit(f"{log}: it stops before its end")
     start = re.search(rb"BENCH START (.*)", data)
-    return out, start[1].decode("utf8", "replace").strip() if start else "?"
+    count = re.search(rb"BENCH (\d+) runs, (\d+) of them", data)  # the chip's own; older logs do not have it
+    return out, start[1].decode("utf8", "replace").strip() if start else "?", tuple(map(int, count.groups())) if count else None
 
 
 def show(log, before=None):
-    new, how = read(log)
-    old, how_old = read(before) if before else ({}, "")
+    new, how, count = read(log)
+    old, how_old, _ = read(before) if before else ({}, "", None)
     print(how + (f"\nbefore: {how_old}" if before else ""))
     print("milliseconds, the middle of all runs (widest distance between two runs)")
     print(f"{'':14}{'sound':>7}  {'features left':>15}{'network':>17}{'search':>15}{'all':>19}" + ("     before   faster   same result" if before else ""))
@@ -175,10 +178,18 @@ def show(log, before=None):
             same = old[name]["sum"].most_common(1)[0][0] == usual
             good &= same
             line += f"{a:11.0f}{100 * (a - b) / a:8.1f}%   {'yes' if same else 'NO'}"
-        odd, runs = c["sum"].total() - often, c["sum"].total()
+        runs = sum(c["sum"].values())
+        odd = runs - often
         if odd or usual[2]:
             good, line = False, line + (f"   {odd} OF {runs} RUNS GAVE SOMETHING ELSE" if odd else "   FAILED")
         print(line)
+    for name in old.keys() - new.keys():
+        good = False
+        print(f"{name:14} IS NOT IN THIS LOG")
+    if count:
+        lines = sum(len(c["all"]) for c in new.values())
+        good &= count[1] == 0
+        print(f"counted on the chip: {count[0]} runs, {count[1]} of them unlike the first of their recording" + (f" ({count[0] - lines} lines got lost)" if lines != count[0] else ""))
     x, y = [c["seconds"] for c in new.values()], [statistics.median(c["net"]) for c in new.values()]
     mx, my = statistics.mean(x), statistics.mean(y)
     per = sum((a - mx) * (b - my) for a, b in zip(x, y)) / sum((a - mx) ** 2 for a in x)

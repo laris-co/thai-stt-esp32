@@ -74,7 +74,7 @@ static void *two_blocks(size_t n) {
 
 static int s_steps = 0;                                         // that the core's voltage was raised by
 void ThaiStt::setup() {
-  s_steps = mmrt_s3_voltage(THAI_STT_VOLTAGE_STEPS);
+  if (THAI_STT_VOLTAGE_STEPS) s_steps = mmrt_s3_voltage(THAI_STT_VOLTAGE_STEPS);
   mmrt_s3_set_buffer_provider(two_blocks, nullptr);
   // everything big is taken now, while PSRAM is in one piece, and kept: later there may be enough of it but no hole of 6 MB
   s_pcm = (int16_t *) heap_caps_malloc(MOST * 2, MALLOC_CAP_SPIRAM);

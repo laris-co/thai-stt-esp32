@@ -23,7 +23,7 @@ endif()
 foreach(option RUNS WRITES VOLTAGE KEEP SOAK LENGTHS)
   # RUNS=150: every recording so often (usual: 7), to find mistakes that are rare
   # WRITES=1: another task writes into the flash all the time
-  # VOLTAGE=0: the S3's core as ESP-IDF sets it, without the two steps that the finished app adds
+  # VOLTAGE=2: the S3's core gets two steps more than ESP-IDF gives it, as with the app's voltage_steps: 2
   # KEEP=200: so many KB of the fast memory are left to the recogniser. Usual: as many as beside a finished app
   if(NOT "${${option}}" STREQUAL "")
     target_compile_definitions(${COMPONENT_LIB} PRIVATE ${option}=${${option}})

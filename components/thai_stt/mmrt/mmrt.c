@@ -458,6 +458,7 @@ const int8_t *mmrt_run(mmrt_model_t *m, const int8_t *input, int T_in, int *T_ou
     const int n_ops = (int)h->n_ops;
     // last use of every tensor, so intermediates can be freed early
     int *last = (int *)LIST(h->n_tensors, sizeof(int));
+    if (!last) return NULL;
     for (int p = 0; p < n_ops; p++) {
         const mmrt_op_t *op = &m->ops[op_at(m, p)];
         last[op->in0] = p;

@@ -1,6 +1,7 @@
 // The same recordings again and again through the recogniser of the finished boards, on a chip that has nothing else to do. One line for every run, for
 // bench.py. Memory is taken in the order and the places of the finished app, and only as much of the fast one stays free as beside that app.
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "esp_chip_info.h"
@@ -28,7 +29,7 @@
 #define RUNS 7
 #endif
 #ifndef VOLTAGE
-#define VOLTAGE 2                                            // as the finished app has it (S3; see mmrt_s3_voltage)
+#define VOLTAGE 0                                            // steps more than ESP-IDF gives the core (S3; see mmrt_s3_voltage)
 #endif
 #define MOST (103 * 1600)                                    // 10.3 s, the longest that a board takes in one go
 #define FREE(what) ((unsigned) (heap_caps_get_free_size(what) / 1024))
@@ -54,7 +55,7 @@ static void *copy(const char *name, size_t *size)            // a whole partitio
     return m;
 }
 
-#ifdef WRITES
+#if WRITES
 // A finished app writes its settings into the flash now and then. The chip stops both cores and their cache for that, wherever they are, also while the cache
 // fetches something ahead. Here it happens all the time: 64 bytes, then the next ones, right away or a little later
 static volatile unsigned s_writes, s_lost;
@@ -98,7 +99,7 @@ static void *two_blocks(size_t n)
 extern uint32_t stt_times[512];
 #endif
 
-#ifdef LENGTHS
+#if LENGTHS
 // Not the benchmark: does a recording of any length give the scores that the plain C code gives on a computer? (bench.py lengths)
 static void every_length(void)
 {
@@ -158,11 +159,13 @@ static void bench(void *unused)
     }
     printf(", then %u KB (largest piece %u KB), %u KB PSRAM, %d clips, %d runs\n", FREE(MALLOC_CAP_INTERNAL), (unsigned) heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) / 1024, FREE(MALLOC_CAP_SPIRAM), n, RUNS);
     heap_caps_monitor_local_minimum_free_size_start();                                  // from here on: what is taken for a moment at the start does not count
-#ifdef LENGTHS
+#if LENGTHS
     every_length();
 #else
     static stt_out_t o;
-#ifdef WRITES
+    uint32_t *first = calloc(n, sizeof(*first));                                        // a checksum of every recording's first run
+    int runs = 0, unlike = 0;                                                           // counted here as well: a line may get lost on its way to the computer
+#if WRITES
     xTaskCreatePinnedToCore(writes, "writes", 3072, NULL, 5, NULL, 0);
 #endif
     for (int run = -1; run < RUNS; run++) for (int i = 0; i < n; i++) {                 // run -1 warms up: the P4 unpacks its weights then
@@ -173,6 +176,9 @@ static void bench(void *unused)
         const int64_t u = esp_timer_get_time();
         const int bad = stt_pcm(pcm, c[i].samples, &o);
         const int64_t v = esp_timer_get_time();
+        const uint32_t sum = esp_rom_crc32_le(o.crc, (const uint8_t *) o.text, strlen(o.text));
+        if (run < 0) first[i] = sum;
+        else runs++, unlike += bad || sum != first[i];
         if (run < 0) {
             if (!i) printf("FIRST %s %u ms\n", c[i].name, (unsigned) (v - u) / 1000);
             printf("TEXT %s %s\n", c[i].name, bad ? "FAILED" : o.text);
@@ -189,7 +195,8 @@ static void bench(void *unused)
         printf("\n");
 #endif
     }
-#ifdef WRITES
+    printf("BENCH %d runs, %d of them unlike the first of their recording\n", runs, unlike);
+#if WRITES
     printf("BENCH %u times 64 bytes went into the flash meanwhile, %u of them came back wrong\n", s_writes, s_lost);
 #endif
 #endif
@@ -202,12 +209,12 @@ void app_main(void)
 {
 #ifdef CONFIG_IDF_TARGET_ESP32S3
     mmrt_s3_set_buffer_provider(two_blocks, NULL);
-    printf("BENCH core voltage %d steps up\n", mmrt_s3_voltage(VOLTAGE));
+    printf("BENCH core voltage %d steps up\n", VOLTAGE ? mmrt_s3_voltage(VOLTAGE) : 0);
     const int prio = 1;
 #else
     const int prio = 2;
 #endif
-#ifdef SOAK
+#if SOAK
     void soak_start(void);
     soak_start();
     return;
