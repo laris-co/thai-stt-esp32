@@ -8,7 +8,6 @@
 
 #define STT_WIN_FRAMES 1600  // static model input: 16 s of 10 ms frames
 #define STT_SUB 8            // encoder time downsampling
-#define STT_FILL_GAP 16      // zero frames between tiled copies ("tile16")
 
 #ifdef __cplusplus
 extern "C" {
@@ -17,25 +16,20 @@ extern "C" {
 // Frames produced for n samples (centered STFT): n / hop + 1.
 int stt_num_frames(int n_samples);
 
-// 16 kHz mono PCM -> per-feature-normalized log-mel, time-major [T][80], T =
-// stt_num_frames(n). Matches NeMo's inference preprocessor (preemph 0.97, centered
+// 16 kHz mono PCM -> log-mel, time-major [T][80], T = stt_num_frames(n). With the
+// normalization below it matches NeMo's inference preprocessor (preemph 0.97, centered
 // zero-padded STFT, |X|^2, slaney mel, log(x + 2^-24), mean / (unbiased std + 1e-5)).
 // scratch: >= stt_scratch_floats() floats.
-void stt_features(const int16_t *pcm, int n, float *out, float *scratch);
-size_t stt_scratch_floats(void);
-
-// The same in pieces, while the sound still comes in (ours): s starts as zeros, stt_frames() adds the frames up to `to`, which is not included,
-// and stt_normalize() ends it. Of n samples so far, stt_final_frames(n) frames will not change any more. The result is the same bit for bit.
+// In one go or in pieces, while the sound still comes in (ours): s starts as zeros, stt_frames() adds the frames up to `to`, which is not included.
+// Of n samples so far, stt_final_frames(n) frames will not change any more. The result is the same bit for bit.
 typedef struct { int t; double sum[80], sumsq[80]; } stt_sums_t;
 int stt_final_frames(int n_samples);
 void stt_frames(const int16_t *pcm, int n, int to, float *out, float *scratch, stt_sums_t *s);
-void stt_normalize(float *out, const stt_sums_t *s);
+size_t stt_scratch_floats(void);
 
-// Fill a [W][80] model input from T frames of features and quantize to int16 with
-// scale 2^-exponent (round half up, saturating). W == T: the clip as-is (exact-length
-// model input). W > T: the clip repeated with STT_FILL_GAP zero frames between copies
-// (keeps squeeze-excite's window mean close to the clip's mean). T <= W.
-void stt_fill_quant(const float *feats, int T, int16_t *dst, int W, int exponent);
+// The model's input [s->t][80] from these features: normalized over time, in steps of 2^exponent (round half up, saturating). The features and their
+// sums stay as they are, so more frames may follow (ours).
+void stt_quantize(const float *feats, const stt_sums_t *s, int exponent, int8_t *q);
 
 // Output frames that belong to T valid input frames (three stride-2 convs).
 int stt_out_frames(int T);
