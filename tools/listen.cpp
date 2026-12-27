@@ -25,6 +25,7 @@ static double per_step = 0;
 
 bool screen_off() { return false; }
 static void wake() { woken = true; }
+static void hurry(bool) {}
 static double now() { return at / (double) RATE; }
 
 static bool mic() {                                          // 20 ms more

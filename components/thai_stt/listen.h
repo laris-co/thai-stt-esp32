@@ -76,6 +76,7 @@ static int16_t *s_pcm, *s_ring;                                            // MO
 static stt_out_t s_out, s_sofar;
 
 static void wake();                                                        // the recogniser's task
+static void hurry(bool on);                                                // it calls this around the work that somebody waits for: ahead of the screen, which is on the same core
 static bool whole(int n);
 bool screen_off();
 // For a board that knows of its key only when it goes down and up. Letting go: was it a tap?
@@ -264,7 +265,7 @@ static bool turn(int *error) {
     if (!look && s_by_voice) stt_hear(s_pcm, n);             // stt_pcm() then has only the rest to do
     s_steady = steady(n);
     if (look) s_out = s_sofar, s_taken = seen, stt_begin();
-    else if ((*error = stt_pcm(s_pcm, n, &s_out))) s_out.text[0] = 0;
+    else if (hurry(true), *error = stt_pcm(s_pcm, n, &s_out), hurry(false), *error) s_out.text[0] = 0;
     if (nobody(s_out)) s_out.text[0] = 0;                    // before anybody sees it: no text, no bell, and what comes next does not go on with it
     if (s_out.text[0]) s_first = s_began + s_out.first * FRAME;
     s_follows = follows();
@@ -275,7 +276,10 @@ static bool turn(int *error) {
   stt_hear(s_pcm, heard = n);
   if ((n - looked < STEP && (calm(looked) || !calm(n))) || s_part) return false;
   looked = s_look = n;
-  if (stt_so_far(s_pcm, n, &next, enough)) return s_spoilt = true, false;
+  hurry(calm(n));                                            // nobody speaks any more: most likely this look finds the final text
+  const int given_up = stt_so_far(s_pcm, n, &next, enough);
+  hurry(false);
+  if (given_up) return s_spoilt = true, false;
   s_sofar = next, seen = n, s_told = 0, s_spoilt = false;
   const stt_out_t &o = s_sofar;
   if (!o.said) {
