@@ -243,12 +243,12 @@ static bool grunt(const char *t) {
   return n <= 3;
 }
 static bool s_steady = false;                                // what steady() says of this recording
-static int above(int n) {                                    // how many dB the voice in its first n samples is above the room
+static int strength(int n) {                                 // how many dB the voice in its first n samples is above the room
   int with = 0, sum = 0;
   for (int i = 0; i < n / CHUNK; i++) with += s_above[i] > 0, sum += s_above[i];
   return with ? sum / with : 0;
 }
-static bool steady(int n) { return s_by_voice && above(n) >= CLEAR && stt_moves(s_above, n / CHUNK) < STEADY; }        // the same samples. Asked before stt_pcm(), which uses the features up
+static bool steady(int n) { return s_by_voice && strength(n) >= CLEAR && stt_moves(s_above, n / CHUNK) < STEADY; }        // the same samples. Asked before stt_pcm(), which uses the features up
 static bool nobody(const stt_out_t &o) { return o.text[0] && (s_by_voice ? grunt(o.text) || (o.sure < SURE && s_steady) : o.sure < SURE && !s_somebody); }
 
 static int s_taken = 0;                                      // s_out is the text of a look at so many samples; 0: the whole recording was computed in one go
@@ -301,7 +301,7 @@ static bool turn(int *error) {
     if (n >= LONG && o.rest >= REST && !s_in_one) s_verdict = s_turn * 8 + SPLIT;
   }
   s_steady = steady(n);
-  if (o.text[0] && !nobody(o)) s_first = s_began + o.first * FRAME, s_told = o.sure >= CERTAIN && above(n) >= STRONG ? n : 0, s_part = true;
+  if (o.text[0] && !nobody(o)) s_first = s_began + o.first * FRAME, s_told = o.sure >= CERTAIN && strength(n) >= STRONG ? n : 0, s_part = true;
   return false;
 }
 #endif
