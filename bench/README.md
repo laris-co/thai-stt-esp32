@@ -30,7 +30,7 @@ python3 bench.py show new.log logs/s3-start.log                                 
 ## Is it always right?
 
 Seven runs of five recordings say little about mistakes that are rare. Four more builds look for them, and a new inner loop passes all of them on the board
-before it goes in:
+before it goes in, the last one with one step more of the core's voltage ([see below](#the-s3s-core-voltage)):
 
 - `-DRUNS=150` runs every recording so often. The chip counts how many runs gave something else than the first one, and `bench.py show` does so, too.
 - `-DWRITES=1`: meanwhile another task writes into the flash all the time (the partition `nvs`). A finished app does so now and then for its settings, and the
@@ -49,12 +49,15 @@ is too low now and then: a layer comes out with a wrong number. `-DSOAK=60` on a
 
 | layers with a wrong number | as ESP-IDF sets it | one step more | two steps more |
 |---|---|---|---|
-| depthwise and 1x1 in one pass | **1** of 31,736 | 0 of 31,736 | 0 of 31,736 |
-| depthwise by itself | **23** of 73,871 | 0 of 73,894 | 0 of 73,894 |
-| 1x1 by itself | 0 of 34,595 | 0 of 34,595 | 0 of 34,595 |
+| depthwise and 1x1 in one pass | **1** of 31,735 | 0 of 31,736 | 0 of 31,736 |
+| depthwise by itself | 0 of 74,398 | 0 of 74,409 | 0 of 74,409 |
+| depthwise with a ReLU | **451** of 73,361 | 0 of 73,848 | 0 of 73,847 |
+| 1x1 by itself | 0 of 34,661 | 0 of 34,772 | 0 of 34,774 |
 
-The test is harder than real use. With real recordings the version before the [work on speed](https://github.com/laris-co/thai-stt-esp32/issues/17) gave 750 of
-750 results right at ESP-IDF's voltage. A loop that was tried on the way, and is not in here, gave 2 of 1,085 wrong.
+This network has no depthwise layer with a ReLU. The S3's loop for it is an older one, and it finds a voltage that is too low sooner than the others. How often changes
+from run to run: the same test some hours before had 23.
+
+The test is harder than real use: with real recordings 750 of 750 results were right at ESP-IDF's voltage (`-DRUNS=150`, `logs/s3-many.log`).
 
 Two steps more, one of them in reserve, take care of it: `voltage_steps: 2` in the finished app, `-DVOLTAGE=2` in the benchmark. It never gets more than the
 1.3 V where ESP-IDF stops, too (`mmrt_s3_voltage()`). Whoever says nothing gets the voltage that ESP-IDF sets. The core's power goes up by about 7 % with two
@@ -74,4 +77,4 @@ One text on a chip that does nothing else repeats within a millisecond. In a fin
 ## The logs
 
 `logs/` holds what real boards said. `*-start*.log` are from commit 383883d (27 December 2026), before the
-[work on speed](https://github.com/laris-co/thai-stt-esp32/issues/17) began.
+[work on speed](https://github.com/laris-co/thai-stt-esp32/issues/17) began. `s3-soak.log` is the table above, `s3-many.log` has 150 runs of every recording.

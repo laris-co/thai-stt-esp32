@@ -234,10 +234,11 @@ void mmrt_s3_deinit(void)
 }
 
 // ---------------------------------------------------------------- the core's voltage
-// ESP-IDF sets the voltage of the chip's digital part at 240 MHz chip by chip, from what the factory measured, in steps of about 21 mV. These loops ask for
-// more now and then: on the board that was tested, with both cores in them and their data in the PSRAM, so that they stop and go on all the time, 24 of 140,000
-// layers came out with a wrong word. With one step more none did (bench/README.md).
-// This adds steps to what ESP-IDF chose, up to the 1.3 V where it stops, too. A chip without calibration has the highest voltage already.
+// ESP-IDF sets the voltage of the chip's digital part at 240 MHz chip by chip: three steps of about 21 mV over what the factory measured, up to 1.3 V. These
+// loops ask for more now and then: with both cores in them and their data in the PSRAM, so that they stop and go on all the time, a layer comes out with a
+// wrong word once in a while, and with one step more it does not (bench/README.md, with numbers).
+// This adds steps to what ESP-IDF chose, up to the same 1.3 V. Nobody has measured how large the steps of a chip without calibration are: it stays at
+// ESP-IDF's step 28 of 31, and 0 is returned.
 extern uint32_t g_dig_dbias_pvt_240m, g_rtc_dbias_pvt_240m;  // rtc_init.c. ESP-IDF sets them again whenever the clock goes back to 240 MHz
 
 static int with_sign(uint32_t v, int bits) { return v >> (bits - 1) & 1 ? -(int)(v & ((1u << (bits - 1)) - 1)) : (int)v; }

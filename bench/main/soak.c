@@ -17,8 +17,9 @@
 #endif
 
 enum { C = 256, T = 64, K = 21, SETS = 8, BYTES = T * C, GROUP = 256 + 8 * C, DW_SHIFT = 8, PW_SHIFT = 10 };
-enum { BOTH, DEPTHWISE, POINTWISE, KINDS };
-static const char *const name[KINDS] = {"depthwise and 1x1 in one pass", "depthwise by itself", "1x1 by itself"};
+enum { BOTH, DEPTHWISE, RELU, POINTWISE, KINDS };
+// Depthwise with a ReLU: this network has no such layer. The S3 has an older loop for it that finds a voltage which is too low sooner than the others.
+static const char *const name[KINDS] = {"depthwise and 1x1 in one pass", "depthwise by itself", "depthwise with a ReLU", "1x1 by itself"};
 static int8_t *x, *y, *want[KINDS], *dw, *cb4, *rows;                          // cb4: the 1x1's weights with 4 bits, as the model has them. rows: with 8 bits
 static int32_t bias[C];
 
@@ -28,7 +29,7 @@ static int layer(int kind, const int8_t *in, int8_t *out)                      /
 {
 #ifdef CONFIG_IDF_TARGET_ESP32S3
     if (kind == BOTH) return mmrt_s3_dw_pw(in, 0, T, C, dw, K, 1, K / 2, DW_SHIFT, 0, cb4, MMRT_W_CB4, bias, C, PW_SHIFT, 0, out, 0, T, 0);
-    if (kind == DEPTHWISE) mmrt_s3_dwconv(in, T, C, dw, K, 1, K / 2, DW_SHIFT, 1, out, T);
+    if (kind != POINTWISE) mmrt_s3_dwconv(in, T, C, dw, K, 1, K / 2, DW_SHIFT, kind == RELU, out, T);
     else mmrt_s3_conv1x1(in, T, C, cb4, MMRT_W_CB4, bias, C, 1, PW_SHIFT, 1, out, T);
     return 1;
 #else
@@ -39,7 +40,7 @@ static int layer(int kind, const int8_t *in, int8_t *out)                      /
         for (int i = 0; i < C; i++) round[i] = bias[i] + (1 << (PW_SHIFT - 1));
     }
     if (kind == BOTH) return mmrt_p4_dw_pw(in, 0, T, C, dw, K, 1, K / 2, DW_SHIFT, 0, two, round, C, PW_SHIFT, 0, out, 0, T, 0);
-    if (kind == DEPTHWISE) return !mmrt_dwconv_p4(in, T, C, dw, K, 1, K / 2, DW_SHIFT, 1, out, T);
+    if (kind != POINTWISE) return !mmrt_dwconv_p4(in, T, C, dw, K, 1, K / 2, DW_SHIFT, kind == RELU, out, T);
     mmrt_conv1x1_c1(in, C, two, round, C, 1, PW_SHIFT, 1, out, T);
     return 1;
 #endif
@@ -78,7 +79,8 @@ static void soak(void *unused)
         const int8_t *in = x + s * BYTES;
         mmrt_dwconv_ref(in, T, C, dw, K, 1, K / 2, DW_SHIFT, 0, between, T);
         mmrt_conv1x1_ref(between, T, C, rows, bias, C, 1, PW_SHIFT, 0, want[BOTH] + s * BYTES, T);
-        mmrt_dwconv_ref(in, T, C, dw, K, 1, K / 2, DW_SHIFT, 1, want[DEPTHWISE] + s * BYTES, T);
+        memcpy(want[DEPTHWISE] + s * BYTES, between, BYTES);
+        mmrt_dwconv_ref(in, T, C, dw, K, 1, K / 2, DW_SHIFT, 1, want[RELU] + s * BYTES, T);
         mmrt_conv1x1_ref(in, T, C, rows, bias, C, 1, PW_SHIFT, 1, want[POINTWISE] + s * BYTES, T);
         vTaskDelay(1);
     }
