@@ -3,6 +3,17 @@
 The recogniser of the finished boards (`components/thai_stt`, not a copy) on a chip that has nothing else to do. Five recordings run through it seven
 times each. A checksum of all scores tells whether a change kept the result the same bit for bit.
 
+Milliseconds from the end of a recording to its text on 28 December 2026, the middle of the seven runs; in brackets the day before, when the
+[work on speed](https://github.com/laris-co/thai-stt-esp32/issues/17) began:
+
+| recording | ESP32-S3 | ESP32-P4 |
+|---|---|---|
+| 2.3 s | 197 (505) | 119 (251) |
+| 4.6 s | 333 (773) | 208 (451) |
+| 10.3 s | 670 (1490) | 440 (1076) |
+| 4.6 s, with noise | 333 (778) | 208 (453) |
+| 10.3 s, with noise | 691 (1682) | 447 (1151) |
+
 This replaces what is on the board: bootloader, partition table and app. **Make a backup first** (`esptool read-flash 0 0x1000000 before.bin`) and write it
 back afterwards (`esptool write-flash 0 before.bin`).
 
@@ -27,6 +38,43 @@ python3 bench.py show new.log logs/s3-start.log                                 
 `-DSTEPS=1` also times every layer (`python3 bench.py steps new.log logs/s3-start-steps.log`); that costs a millisecond by itself.
 `-DKEEP=200` leaves 200 KB of the fast memory to the recogniser. The usual value is what is left beside a finished app: 74 KB on the S3, 168 KB on the P4.
 
+## Is it always right?
+
+Seven runs of five recordings say little about mistakes that are rare. Four more builds look for them, and a new inner loop passes all of them on the board
+before it goes in, the last one with one step more of the core's voltage ([see below](#the-s3s-core-voltage)):
+
+- `-DRUNS=150` runs every recording so often. The chip counts how many runs gave something else than the first one, and `bench.py show` does so, too.
+- `-DWRITES=1`: meanwhile another task writes into the flash all the time (the partition `nvs`). A finished app does so now and then for its settings, and the
+  chip stops both cores and their cache for that, wherever they are.
+- `-DLENGTHS=1`: a recording of every length from 0.2 to 10.3 s, in steps of 10 ms, against the scores that the plain C code gives on a computer.
+  `python3 bench.py lengths` works those out first; that is nine minutes for one core, or less if there are more.
+- `-DSOAK=60`: layers with random numbers on both cores, a minute for each line, compared with the plain C code. Sound and results lie in the PSRAM, so the
+  cores stop for it and go on again all the time. The S3 does it at three voltages of the core.
+
+An option stays with a build folder until it is set to nothing (`-DSOAK=`).
+
+## The S3's core voltage
+
+ESP-IDF sets the voltage of the S3's core at 240 MHz for every chip by itself, from what the factory measured, in steps of about 0.02 V. For this engine that
+is too low now and then: a layer comes out with a wrong number. `-DSOAK=60` on an ES3C28P (chip revision 0.2):
+
+| layers with a wrong number | as ESP-IDF sets it | one step more | two steps more |
+|---|---|---|---|
+| depthwise and 1x1 in one pass | **1** of 31,735 | 0 of 31,736 | 0 of 31,736 |
+| depthwise by itself | 0 of 74,398 | 0 of 74,409 | 0 of 74,409 |
+| depthwise with a ReLU | **451** of 73,361 | 0 of 73,848 | 0 of 73,847 |
+| 1x1 by itself | 0 of 34,661 | 0 of 34,772 | 0 of 34,774 |
+
+This network has no depthwise layer with a ReLU. The S3's loop for it is an older one, and it finds a voltage that is too low sooner than the others. How often changes
+from run to run: the same test some hours before had 23.
+
+The test is harder than real use: with real recordings 750 of 750 results were right at ESP-IDF's voltage (`-DRUNS=150`, `logs/s3-many.log`).
+
+Two steps more, one of them in reserve, take care of it: `voltage_steps: 2` in the finished app, `-DVOLTAGE=2` in the benchmark. It never gets more than the
+1.3 V where ESP-IDF stops, too (`mmrt_s3_voltage()`). Whoever says nothing gets the voltage that ESP-IDF sets. The core's power goes up by about 7 % with two
+steps; that is computed, not measured. All this is known from one board. If the soak test finds something on yours at two steps, please
+[tell us](https://github.com/laris-co/thai-stt-esp32/issues).
+
 ## Read it
 
 - **features left**: levelling out the sound features. Most of them were ready before the recording ended, as in real use.
@@ -39,5 +87,5 @@ One text on a chip that does nothing else repeats within a millisecond. In a fin
 
 ## The logs
 
-`logs/` holds what real boards said. `*-start*.log` are from commit 383883d (27 December 2026), before the
-[work on speed](https://github.com/laris-co/thai-stt-esp32/issues/17) began.
+`logs/` holds what real boards said. `*-now.log` are the numbers at the top, `*-start*.log` those in brackets (commit 383883d, 27 December 2026).
+`s3-soak.log` is the table of the core's voltage, `s3-many.log` has 150 runs of every recording.

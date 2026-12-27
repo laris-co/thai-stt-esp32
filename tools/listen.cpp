@@ -25,6 +25,7 @@ static double per_step = 0;
 
 bool screen_off() { return false; }
 static void wake() { woken = true; }
+static void hurry(bool) {}
 static double now() { return at / (double) RATE; }
 
 static bool mic() {                                          // 20 ms more
@@ -82,7 +83,9 @@ int main(int c, char **v) {
   if (force) s_auto = *force != '0';
   if (getenv("MUTE")) sscanf(getenv("MUTE"), "%lf %lf", &shut.first, &shut.second);
   s_single = getenv("SINGLE");
-  const double pace = getenv("PACE") ? atof(getenv("PACE")) : 0.107;         // seconds of computing for a second of sound
+  if (getenv("PATIENCE")) s_patience = atoi(getenv("PATIENCE"));
+  double pace = 0.04, each = 0.03;                           // seconds of computing: for every second of sound, and for every look besides
+  if (getenv("PACE")) each = 0, sscanf(getenv("PACE"), "%lf %lf", &pace, &each);
   s_state = READY;
   int bad = 0, texts = 0, taken = 0;
   int64_t spoken = -1;                                       // the end of the last recording with words
@@ -90,7 +93,7 @@ int main(int c, char **v) {
   while (mic()) {
     if (!woken) continue;
     woken = false;
-    per_step = s_fill / (double) RATE * pace / steps;
+    per_step = (s_fill / (double) RATE * pace + each) / steps;
     int error = 0;
     const bool done = turn(&error);
     if (s_part) printf("%7.2f   ... %s%s\n", now(), follows() ? "+ " : "", s_sofar.text), s_part = false;

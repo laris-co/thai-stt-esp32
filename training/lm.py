@@ -257,6 +257,8 @@ class Decoder:
     def __init__(self, path, weight=None, bonus=None):
         self.beam, self.model, usual = beam(), None, on_the_board()
         self.weight, self.bonus = usual[0] if weight is None else weight, usual[1] if bonus is None else bonus
+        if self.weight < 0:
+            raise ValueError("the search leaves out what a language model can only make worse: the weight must not be below 0")
         self.c = ctypes.CDLL(None)
         self.c.free.argtypes = [ctypes.c_void_p]
         self.malloc = ctypes.cast(self.c.malloc, ctypes.c_void_p)

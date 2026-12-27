@@ -14,7 +14,7 @@ int lm_open(lm_t *m, const void *file, size_t size);                            
 float lm_score(const lm_t *m, uint64_t context, int length, int piece);                // log probability of `piece` after the last `length` pieces (10 bits each, newest lowest)
 
 typedef struct beam_s beam_t;
-beam_t *beam_new(const lm_t *m, int blank, int frames, float weight, float bonus, void *(*get)(size_t));     // one block of memory; m = NULL: without a language model
+beam_t *beam_new(const lm_t *m, int blank, int frames, float weight, float bonus, void *(*get)(size_t));     // one block of memory; m = NULL: without a language model; weight: not below 0
 void beam_step(beam_t *b, const float *logp);                                         // the log probabilities of one frame [blank + 1]
 int beam_text(beam_t *b, uint16_t *pieces, int cap, float *own);                      // the best text so far, as pieces; returns how many. own (or NULL): its log probability by the network alone
 

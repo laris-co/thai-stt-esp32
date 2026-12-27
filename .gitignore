@@ -11,4 +11,4 @@ dependencies.lock
 test/.build/
 test/out/
 bench/build*/
-bench/clips.bin
+bench/*.bin

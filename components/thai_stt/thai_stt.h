@@ -34,6 +34,7 @@ class ThaiStt final : public Component {
   void stop();                                                 // that was it (0.2 s more are still taken)
   void hands_free(bool on);                                    // a voice alone begins a recording, too
   bool hands_free() const;
+  void patience(int ms);                                       // 600 to 900: after so long a silence what a voice began has ended, if its text is there by then
   void mute(bool on);                                          // the microphone is closed: nothing listens, the key neither
   bool mute() const;
   void dark(bool off, bool dim = false);                       // off: the board looks switched off, only the key begins a recording. A tap on a dark or a dimmed screen only wakes it

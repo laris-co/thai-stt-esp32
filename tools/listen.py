@@ -5,10 +5,11 @@
 
 A finger is on the screen (or the knob is held) between the seconds `press` and `release`; without them the board listens by itself.
 
-  PACE=0.33    seconds of computing for a second of sound: 0.33 is the ESP32-S3, 0.107 (without PACE) the ESP32-P4
+  PACE="0.06 0.04"   seconds of computing: for every second of sound, and for every look besides. This is about the ESP32-S3; without PACE: the ESP32-P4, 0.04 and 0.03
   VOICE=0      only the finger begins a recording
   MUTE="3 8"   the microphone is closed between these seconds
   SINGLE=1     one sentence at a time on the screen, instead of what was said within 3 s as one text
+  PATIENCE=700 a sentence has ended after so many ms of silence, if its text is there by then: 600 to 900, without it 900
   STATES=1     every change of the state, too"""
 
 import os

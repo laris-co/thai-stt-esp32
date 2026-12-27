@@ -6,12 +6,12 @@ Speak Thai, read it on the board. The whole recogniser runs on an ESP32: no serv
 
 | ![The words appear while somebody speaks](docs/listening.png) | ![The finished text](docs/text.png) |
 |---|---|
-| while you speak | one to three seconds later |
+| while you speak | about a second after the last word |
 
 | Board | Chip | Computing time | Text is final |
 |---|---|---|---|
-| [Freenove/LCDWiki ES3C28P](es3c28p/): 2.8" touch screen, microphone, loudspeaker | ESP32-S3, 16 MB flash, 8 MB PSRAM | 5 s of speech in 1.6 s | 2 to 2.6 s after the last word |
-| [ESP32-P4-EYE](p4-eye/): 1.5" screen, knob, microphone | ESP32-P4, 16 MB flash, 32 MB PSRAM | 5 s of speech in 0.6 s | 1 to 1.3 s after the last word |
+| [Freenove/LCDWiki ES3C28P](es3c28p/): 2.8" touch screen, microphone, loudspeaker | ESP32-S3, 16 MB flash, 8 MB PSRAM | 5 s of speech in 0.37 s | 0.9 s after the last word, now and then 2 s |
+| [ESP32-P4-EYE](p4-eye/): 1.5" screen, knob, microphone | ESP32-P4, 16 MB flash, 32 MB PSRAM | 5 s of speech in 0.23 s | 0.9 s after the last word, now and then 1.8 s |
 
 ## Try it on your computer first
 
@@ -44,6 +44,9 @@ Both write the models along with the app, 10.5 MB. Whatever was on the board bef
 
 It listens by itself: just speak. It stops when you stop. What you say within 3 seconds goes on behind the last text, for as long as you like; or let every new
 sentence clear the screen.
+
+A sentence has ended when nobody has spoken for 0.9 s. With `patience: 0.7s` under `thai_stt:` (P4-EYE: `patience` in [main.cpp](p4-eye/main/main.cpp)) its text
+is there up to 0.2 s sooner. But then a sentence with a rest in it comes as two texts a little more often: of 340 recordings from daily use 1 more, at `0.6s` 2 more.
 
 | | ES3C28P | P4-EYE |
 |---|---|---|
@@ -78,6 +81,11 @@ While the microphone is closed, nothing gets in, not even with a finger on the s
   ```
 
   Give it 16 kHz, 16 bit, mono with `id(stt)->feed(samples, count)`, and use [partitions.csv](partitions.csv): the models lie in partitions of their own.
+
+  `voltage_steps: 2` under `thai_stt:` raises the voltage of the chip's core by about 0.04 V, never above the limit that ESP-IDF sets itself. The recogniser
+  works both cores harder than most programs do, and at the usual voltage a layer had a wrong number now and then in a hard test
+  ([bench/README.md](bench/README.md#the-s3s-core-voltage)). Without this line the voltage stays as ESP-IDF sets it, and so it does on a chip that the factory
+  has not calibrated.
 - **Your own ESP-IDF app** with an ESP32-P4: `on_text()` in [p4-eye/main/main.cpp](p4-eye/main/main.cpp).
 
 Sound never leaves the board. The text goes where you send it, and nowhere else. (A *lab* build is the exception: it sends every recording over the USB cable, see
@@ -115,6 +123,7 @@ grunt like อืม or โอ้, because that is what most noises become. More
 - When a recording begins and ends: [listen.h](components/thai_stt/listen.h). While you speak, the board writes down again and again what is there so far; that is also how it tells speech from noise.
 - Tests without a board: [test/emulator.sh](test/emulator.sh) runs the real app in Espressif's emulator, with a finger on its screen; `tools/listen.py` shows on a PC what the board
   would show, and when.
+- The same recogniser as a program for Linux on a K230, the chip of the CanMV-K230 boards: [k230/](k230/). So far in an emulator only.
 
 ## Licences
 

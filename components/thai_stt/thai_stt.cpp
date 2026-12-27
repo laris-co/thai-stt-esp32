@@ -41,6 +41,7 @@ static std::atomic<const char *> s_problem{""}, s_broken{nullptr};
 static TaskHandle_t s_task = nullptr;                          // the recogniser's
 static std::atomic<bool> s_done{false}, s_dark{false};         // s_out holds the text of a recording, loop() is to go on with it; the screen is off
 static void wake() { xTaskNotifyGive(s_task); }
+static void hurry(bool on) { vTaskPrioritySet(nullptr, on ? 3 : 1); }         // ESPHome's loop has rank 1, and 2 while it draws new words
 bool screen_off() { return s_dark; }
 #ifdef THAI_STT_LAB
 #include "lab.h"
@@ -72,7 +73,9 @@ static void *two_blocks(size_t n) {
   return (void *) (weights = p);
 }
 
+static int s_steps = 0;                                         // that the core's voltage was raised by
 void ThaiStt::setup() {
+  if (THAI_STT_VOLTAGE_STEPS) s_steps = mmrt_s3_voltage(THAI_STT_VOLTAGE_STEPS);
   mmrt_s3_set_buffer_provider(two_blocks, nullptr);
   // everything big is taken now, while PSRAM is in one piece, and kept: later there may be enough of it but no hole of 6 MB
   s_pcm = (int16_t *) heap_caps_malloc(MOST * 2, MALLOC_CAP_SPIRAM);
@@ -97,7 +100,8 @@ void ThaiStt::setup() {
 }
 
 void ThaiStt::dump_config() {
-  ESP_LOGCONFIG(TAG, "Thai speech to text:\n  Model: %s\n  Free: %u KB inside, %u KB PSRAM", this->url_.empty() ? "in the flash" : this->url_.c_str(), inside(), outside());
+  ESP_LOGCONFIG(TAG, "Thai speech to text:\n  Model: %s\n  Free: %u KB inside, %u KB PSRAM\n  Core voltage: %d steps over ESP-IDF's",
+                this->url_.empty() ? "in the flash" : this->url_.c_str(), inside(), outside(), s_steps);
 }
 
 void ThaiStt::loop() {
@@ -111,11 +115,15 @@ void ThaiStt::loop() {
     if (!quietly || s_out.text[0]) this->on_text_.trigger(spaced(s_out.text), s, took);
     s_news = true;                                             // from here on the next recording may begin
   }
-  if (millis() - this->ticked_ < 60) return;
+  if (millis() - this->ticked_ < 60 && !s_news && !s_part) return;
   this->ticked_ = millis();
 #ifdef USE_LVGL
   if (s_root) {
+    const bool words = s_news || s_part;                       // nobody should have to wait for them until the next look is through
+    const UBaseType_t rank = uxTaskPriorityGet(nullptr);
+    if (words) vTaskPrioritySet(nullptr, std::max<UBaseType_t>(rank, 2));
     tick();
+    if (words) vTaskPrioritySet(nullptr, rank);
     const State now = s_state;
     if (s_live || (now == LISTENING && !s_by_voice)) lv_display_trigger_activity(nullptr);       // no screen sleep while somebody speaks
     if (s_rings && now == READY && !s_due && !s_speaks) s_rings = false, this->on_done_.trigger();
@@ -146,6 +154,7 @@ void ThaiStt::start(int early_ms) { s_early = early_ms * (RATE / 1000), s_want =
 void ThaiStt::stop() { s_want = false; }
 void ThaiStt::hands_free(bool on) { s_auto = on; }
 bool ThaiStt::hands_free() const { return s_auto; }
+void ThaiStt::patience(int ms) { s_patience = ms; }
 void ThaiStt::mute(bool on) { s_mute = on; }
 bool ThaiStt::mute() const { return s_mute; }
 void ThaiStt::dark(bool off, bool dim) {

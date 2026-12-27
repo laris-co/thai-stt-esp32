@@ -104,6 +104,114 @@ mmrt_s3_conv1x1_row:
     retw
     .size   mmrt_s3_conv1x1_row, .-mmrt_s3_conv1x1_row
 
+// void mmrt_s3_c1_beat(int8_t *y, const int8_t *x, const mmrt_s3_c1b_t *a)
+//
+// The same for frames of 256 inputs, about 7 % faster (the rounding is already in the bias, a group's last two multiplications load the first weights of the
+// next one, nothing is decided inside), and out of two streams of weights that lie in two different 64 KB blocks of the SRAM, for both cores at the same time.
+// In every block only one core can read in one cycle. Here a core changes the block with every load: one cycle this one, one cycle that one. If the cores
+// meet in a block, one of them waits a single cycle, and from then on each reads where the other one is not. 16 inputs take 17 loads, their weights and the
+// sound (which lies in a third block), so the sound takes the place now of the one stream and now of the other: that way the beat holds.
+// With k = (input - 2) mod 32, stream a has the rows with k even below 15 and with k odd from 15 to 30, stream b the others: 128 of 256 each.
+//   a: bias_q (never NULL; 2^(shift-1) added), groups, shift, floor (0 for relu, else 0x80808080), frames, x_step (bytes from one frame's inputs to the
+//      next's), y_step (from the end of one frame's output to the start of the next), stream a, stream b
+// Reads 32 bytes past stream b and 64 past the bias.
+    .macro BIAS                 // of the next group
+    ee.ld.qacc_l.l.128.ip a6, 16
+    ee.ld.qacc_l.h.32.ip  a6, 16
+    ee.ld.qacc_h.l.128.ip a6, 16
+    ee.ld.qacc_h.h.32.ip  a6, 16
+    .endm
+    .macro C1_EVEN              // the first 14 inputs of 16, in an even and in an odd group of 16
+    ee.vsmulas.s8.qacc.ld.incp q1, a5, q1, q0, 0
+    ee.vsmulas.s8.qacc.ld.incp q2, a11, q2, q0, 1
+    ee.vsmulas.s8.qacc.ld.incp q1, a5, q1, q0, 2
+    ee.vsmulas.s8.qacc.ld.incp q2, a11, q2, q0, 3
+    ee.vsmulas.s8.qacc.ld.incp q1, a5, q1, q0, 4
+    ee.vsmulas.s8.qacc.ld.incp q2, a11, q2, q0, 5
+    ee.vsmulas.s8.qacc.ld.incp q1, a5, q1, q0, 6
+    ee.vsmulas.s8.qacc.ld.incp q2, a11, q2, q0, 7
+    ee.vsmulas.s8.qacc.ld.incp q1, a5, q1, q0, 8
+    ee.vsmulas.s8.qacc.ld.incp q2, a11, q2, q0, 9
+    ee.vsmulas.s8.qacc.ld.incp q1, a5, q1, q0, 10
+    ee.vsmulas.s8.qacc.ld.incp q2, a11, q2, q0, 11
+    ee.vsmulas.s8.qacc.ld.incp q1, a5, q1, q0, 12
+    ee.vsmulas.s8.qacc.ld.incp q2, a11, q2, q0, 13
+    .endm
+    .macro C1_ODD
+    ee.vsmulas.s8.qacc.ld.incp q1, a11, q1, q0, 0
+    ee.vsmulas.s8.qacc.ld.incp q2, a5, q2, q0, 1
+    ee.vsmulas.s8.qacc.ld.incp q1, a11, q1, q0, 2
+    ee.vsmulas.s8.qacc.ld.incp q2, a5, q2, q0, 3
+    ee.vsmulas.s8.qacc.ld.incp q1, a11, q1, q0, 4
+    ee.vsmulas.s8.qacc.ld.incp q2, a5, q2, q0, 5
+    ee.vsmulas.s8.qacc.ld.incp q1, a11, q1, q0, 6
+    ee.vsmulas.s8.qacc.ld.incp q2, a5, q2, q0, 7
+    ee.vsmulas.s8.qacc.ld.incp q1, a11, q1, q0, 8
+    ee.vsmulas.s8.qacc.ld.incp q2, a5, q2, q0, 9
+    ee.vsmulas.s8.qacc.ld.incp q1, a11, q1, q0, 10
+    ee.vsmulas.s8.qacc.ld.incp q2, a5, q2, q0, 11
+    ee.vsmulas.s8.qacc.ld.incp q1, a11, q1, q0, 12
+    ee.vsmulas.s8.qacc.ld.incp q2, a5, q2, q0, 13
+    .endm
+
+    .align 4
+    .global mmrt_s3_c1_beat
+    .type   mmrt_s3_c1_beat, @function
+mmrt_s3_c1_beat:
+    entry   a1, 32
+    l32i    a6, a4, 12          // floor
+    l32i    a10, a4, 8          // shift
+    l32i    a12, a4, 16         // frames
+    l32i    a14, a4, 20         // x_step
+    l32i    a15, a4, 24         // y_step
+    ee.movi.32.q q6, a6, 0
+    ee.movi.32.q q6, a6, 1
+    ee.movi.32.q q6, a6, 2
+    ee.movi.32.q q6, a6, 3
+    movi    a13, 7
+.Lcb_frame:
+    l32i    a5, a4, 28          // stream a
+    l32i    a11, a4, 32         // stream b
+    l32i    a6, a4, 0           // bias_q
+    l32i    a7, a4, 4           // groups
+    ee.vld.128.ip q1, a11, 16
+    BIAS
+    ee.vld.128.ip q2, a11, 16
+    j       .Lcb_group
+    .align 4
+.Lcb_group:
+    mov     a9, a3
+    ee.vld.128.ip q0, a9, 16
+    loop    a13, .Lcb_last
+    C1_EVEN
+    ee.vsmulas.s8.qacc.ld.incp q1, a5, q1, q0, 14
+    ee.vsmulas.s8.qacc.ld.incp q0, a9, q2, q0, 15   // the next 16 inputs
+    ee.vld.128.ip q2, a5, 16
+    C1_ODD
+    ee.vsmulas.s8.qacc.ld.incp q1, a11, q1, q0, 14
+    ee.vsmulas.s8.qacc.ld.incp q0, a9, q2, q0, 15
+    ee.vld.128.ip q2, a11, 16
+.Lcb_last:
+    C1_EVEN
+    ee.vsmulas.s8.qacc.ld.incp q1, a5, q1, q0, 14
+    ee.vsmulas.s8.qacc.ld.incp q0, a9, q2, q0, 15
+    ee.vld.128.ip q2, a5, 16
+    C1_ODD
+    ee.vsmulas.s8.qacc.ld.incp q1, a11, q1, q0, 14
+    ee.vsmulas.s8.qacc.ld.incp q2, a11, q2, q0, 15
+    addi    a7, a7, -1
+    ee.srcmb.s8.qacc q3, a10, 0
+    BIAS
+    ee.vmax.s8 q3, q3, q6
+    ee.vst.128.ip q3, a2, 16
+    bnez    a7, .Lcb_group
+    add     a2, a2, a15
+    add     a3, a3, a14
+    addi    a12, a12, -1
+    bnez    a12, .Lcb_frame
+    retw
+    .size   mmrt_s3_c1_beat, .-mmrt_s3_c1_beat
+
 // void mmrt_s3_dw_row(int8_t *y, const int8_t *x, const int8_t *w, const mmrt_s3_dw_t *a)
 //
 // One output frame of a depthwise conv, all channel groups. The C driver clips the
@@ -167,6 +275,69 @@ mmrt_s3_dw_row:
     bnez    a8, .Ldw_group
     retw
     .size   mmrt_s3_dw_row, .-mmrt_s3_dw_row
+
+// void mmrt_s3_dw_tile(int8_t *y, const int8_t *x, const int8_t *w, const mmrt_s3_dwt_t *a)
+//
+// The same for several frames that all have nk taps (1 to 41), without a loop over them: a jump into a row of 40 taps.
+// A tap takes three cycles, for the multiplication waits for the row just loaded. Loading every row one tap earlier would save that cycle, three hundredths of
+// the network's time. But such a loop gave the most wrong results of all at the voltage that ESP-IDF sets (see mmrt_s3_voltage).
+//   a: nk, C (row stride), groups, K16, shift, frames, x_step (bytes from the end of one frame's rows to the next: (stride - 1) * C),
+//      r0, r1 (a byte four times each: r0 * r1 = 2^(shift-1), the rounding)
+    .align 4
+    .global mmrt_s3_dw_tile
+    .type   mmrt_s3_dw_tile, @function
+mmrt_s3_dw_tile:
+    entry   a1, 48
+    l32i    a12, a5, 28         // r0
+    l32i    a13, a5, 32         // r1
+    ee.movi.32.q q6, a12, 0
+    ee.movi.32.q q6, a12, 1
+    ee.movi.32.q q6, a12, 2
+    ee.movi.32.q q6, a12, 3
+    ee.movi.32.q q7, a13, 0
+    ee.movi.32.q q7, a13, 1
+    ee.movi.32.q q7, a13, 2
+    ee.movi.32.q q7, a13, 3
+    l32i    a6, a5, 0           // nk
+    l32i    a7, a5, 4           // C
+    l32i    a14, a5, 12         // K16
+    l32i    a10, a5, 16         // shift
+    l32i    a12, a5, 20         // frames
+    addi    a6, a6, -1          // taps before the last
+    movi    a15, .Ldt_end
+    slli    a9, a6, 3           // 7 bytes of code for a tap
+    sub     a15, a15, a9
+    add     a15, a15, a6
+    mov     a11, a4             // w
+.Ldt_frame:
+    l32i    a8, a5, 8           // groups
+    mov     a4, a11
+.Ldt_group:
+    mov     a9, a3              // x of these 16 channels
+    mov     a13, a4             // w
+    ee.zero.qacc
+    ee.vld.128.xp q0, a9, a7
+    ee.vld.128.ip q1, a13, 16
+    ee.vmulas.s8.qacc q6, q7    // the rounding
+    jx      a15
+    .rept 40
+    ee.vmulas.s8.qacc.ld.ip q1, a13, 16, q0, q1
+    ee.vld.128.xp q0, a9, a7
+    .endr
+.Ldt_end:
+    ee.vmulas.s8.qacc q0, q1    // the last tap
+    addi    a8, a8, -1
+    ee.srcmb.s8.qacc q3, a10, 0
+    addi    a3, a3, 16
+    ee.vst.128.ip q3, a2, 16
+    add     a4, a4, a14
+    bnez    a8, .Ldt_group
+    l32i    a9, a5, 24          // x_step
+    addi    a12, a12, -1
+    add     a3, a3, a9
+    bnez    a12, .Ldt_frame
+    retw
+    .size   mmrt_s3_dw_tile, .-mmrt_s3_dw_tile
 
 // void mmrt_s3_tail_row(int8_t *y, const int8_t *a, const int8_t *s, const int8_t *r,
 //                       const mmrt_s3_tail_t *t)
@@ -246,6 +417,43 @@ mmrt_s3_colsum16:
     ee.st.qacc_h.h.32.ip  a5, 16
     retw
     .size   mmrt_s3_colsum16, .-mmrt_s3_colsum16
+
+// void mmrt_s3_colsums(const int8_t *x, int T, int C, uint8_t *qacc)
+//
+// Adds T rows of C channels to the column sums kept in qacc: 64 bytes for 16 channels, in the form of mmrt_s3_colsum16.
+    .align 4
+    .global mmrt_s3_colsums
+    .type   mmrt_s3_colsums, @function
+mmrt_s3_colsums:
+    entry   a1, 32
+    movi    a12, 0x101
+    slli    a13, a12, 16
+    or      a12, a12, a13
+    ee.movi.32.q q5, a12, 0     // q5 = 1 in every byte
+    ee.movi.32.q q5, a12, 1
+    ee.movi.32.q q5, a12, 2
+    ee.movi.32.q q5, a12, 3
+    srli    a7, a4, 4           // groups of 16 channels
+.Lcss_group:
+    mov     a6, a5
+    mov     a9, a2
+    ee.ld.qacc_l.l.128.ip a6, 16
+    ee.ld.qacc_l.h.32.ip  a6, 16
+    ee.ld.qacc_h.l.128.ip a6, 16
+    ee.ld.qacc_h.h.32.ip  a6, 16
+    loopgtz a3, .Lcss_done
+    ee.vld.128.xp q0, a9, a4
+    ee.vmulas.s8.qacc q0, q5
+.Lcss_done:
+    ee.st.qacc_l.l.128.ip a5, 16
+    ee.st.qacc_l.h.32.ip  a5, 16
+    ee.st.qacc_h.l.128.ip a5, 16
+    ee.st.qacc_h.h.32.ip  a5, 16
+    addi    a2, a2, 16
+    addi    a7, a7, -1
+    bnez    a7, .Lcss_group
+    retw
+    .size   mmrt_s3_colsums, .-mmrt_s3_colsums
 
 // void mmrt_s3_cb4_rows(int8_t *dst, const uint8_t *idx, const uint32_t *tab32, int C)
 //
@@ -440,6 +648,69 @@ mmrt_s3_cb4_rows2:
 .Lcr_done:
     retw
     .size   mmrt_s3_cb4_rows2, .-mmrt_s3_cb4_rows2
+
+// void mmrt_s3_cb4_beat(int8_t *a, int8_t *b, const uint8_t *idx, const uint32_t *pairs, int n32)
+//
+// The same for 32 * n32 rows, laid out in the two streams of mmrt_s3_c1_beat: of 32 rows the first two go to b, 14 to a and b in turn, two to a, 14 to b and a
+// in turn.
+    .macro ROWS2 one, two
+    ee.vld.128.ip q0, a4, 16    // the index bytes of two rows
+    ee.zero.q   q1
+    ee.vzip.8   q0, q1          // as eight 16-bit numbers each
+    ee.ldxq.32  q2, q0, a5, 0, 0
+    ee.ldxq.32  q3, q0, a5, 0, 1
+    ee.ldxq.32  q2, q0, a7, 1, 2
+    ee.ldxq.32  q3, q0, a7, 1, 3
+    ee.ldxq.32  q2, q0, a8, 2, 4
+    ee.ldxq.32  q3, q0, a8, 2, 5
+    ee.ldxq.32  q2, q0, a9, 3, 6
+    ee.ldxq.32  q3, q0, a9, 3, 7
+    ee.ldxq.32  q4, q1, a5, 0, 0
+    ee.andq     q2, q2, q6
+    ee.ldxq.32  q5, q1, a5, 0, 1
+    ee.andq     q3, q3, q7
+    ee.ldxq.32  q4, q1, a7, 1, 2
+    ee.orq      q2, q2, q3
+    ee.ldxq.32  q5, q1, a7, 1, 3
+    ee.vst.128.ip q2, \one, 16
+    ee.ldxq.32  q4, q1, a8, 2, 4
+    ee.ldxq.32  q5, q1, a8, 2, 5
+    ee.ldxq.32  q4, q1, a9, 3, 6
+    ee.ldxq.32  q5, q1, a9, 3, 7
+    ee.andq     q4, q4, q6
+    ee.andq     q5, q5, q7
+    ee.orq      q4, q4, q5
+    ee.vst.128.ip q4, \two, 16
+    .endm
+    .align 4
+    .global mmrt_s3_cb4_beat
+    .type   mmrt_s3_cb4_beat, @function
+mmrt_s3_cb4_beat:
+    entry   a1, 32
+    movi    a7, -1
+    extui   a7, a7, 0, 16
+    ee.movi.32.q q6, a7, 0      // q6: the low half of every word
+    ee.movi.32.q q6, a7, 1
+    ee.movi.32.q q6, a7, 2
+    ee.movi.32.q q6, a7, 3
+    ee.notq q7, q6              // q7: the high half
+    addmi   a7, a5, 1024        // the tables of words 1, 2 and 3
+    addmi   a8, a7, 1024
+    addmi   a9, a8, 1024
+    movi    a10, 7
+.Lcbt_32:
+    ROWS2   a3, a3
+    loop    a10, .Lcbt_1
+    ROWS2   a2, a3
+.Lcbt_1:
+    ROWS2   a2, a2
+    loop    a10, .Lcbt_2
+    ROWS2   a3, a2
+.Lcbt_2:
+    addi    a6, a6, -1
+    bnez    a6, .Lcbt_32
+    retw
+    .size   mmrt_s3_cb4_beat, .-mmrt_s3_cb4_beat
 
 // void mmrt_s3_dw2d_px(int8_t *y, const int8_t *x, const int8_t *w, const mmrt_s3_dw2d_t *a)
 //
