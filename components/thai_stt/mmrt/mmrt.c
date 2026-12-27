@@ -234,6 +234,18 @@ void mmrt_close(mmrt_model_t *m, mmrt_free_fn release)
 
 static int conv_out_len(int T, int K, int stride, int pad) { return (T + 2 * pad - K) / stride + 1; }
 
+// An exporter may put the 1x1 conv of a block's shortcut between the scale and the add that end the block. Nothing keeps that conv
+// from running before the scale: scale, add and ReLU then follow each other and are one pass over the layer (match_tail). late():
+// op i is such a scale. op_at(): the op that runs at place p.
+static int late(const mmrt_model_t *m, int i)
+{
+    if (i < 0 || i + 2 >= (int)m->hdr->n_ops) return 0;
+    const mmrt_op_t *o = m->ops + i;
+    return o[0].kind == MMRT_MUL && o[1].kind == MMRT_CONV1X1 && o[1].in0 != o[0].out && o[2].kind == MMRT_ADD &&
+           (o[2].in0 == o[0].out) != (o[2].in1 == o[0].out);
+}
+static int op_at(const mmrt_model_t *m, int p) { return late(m, p) ? p + 1 : late(m, p - 1) ? p - 1 : p; }
+
 #if defined(MMRT_S3) || defined(MMRT_C1)
 // A LUT op that is exactly ReLU at an unchanged exponent (vector max instead of a lookup).
 static int is_relu_lut(const mmrt_model_t *m, const mmrt_op_t *op)
@@ -245,13 +257,13 @@ static int is_relu_lut(const mmrt_model_t *m, const mmrt_op_t *op)
     return 1;
 }
 
-// Fused block tail starting at op i: [MUL] -> [ADD] -> ReLU LUT (at least two of them),
+// Fused block tail starting at place i: [MUL] -> [ADD] -> ReLU LUT (at least two of them),
 // each intermediate used only by the next op, ADD at equal exponents. Returns the number
 // of ops covered (0 = not fusable) and the kernel's operands.
 static int match_tail(const mmrt_model_t *m, const int *last, int i, int n_ops, const int8_t **a,
                       const int8_t **s, const int8_t **r, int *shift, uint16_t *out)
 {
-    const mmrt_op_t *op = &m->ops[i];
+    const mmrt_op_t *op = &m->ops[op_at(m, i)];
     int j = i;
     *s = NULL;
     *r = NULL;
@@ -263,9 +275,9 @@ static int match_tail(const mmrt_model_t *m, const int *last, int i, int n_ops, 
         if (*shift < 1) return 0;
         j++;
     }
-    if (j < n_ops && m->ops[j].kind == MMRT_ADD) {
-        const mmrt_op_t *ad = &m->ops[j];
-        uint16_t prev = j > i ? m->ops[i].out : NONE16;
+    if (j < n_ops && m->ops[op_at(m, j)].kind == MMRT_ADD) {
+        const mmrt_op_t *ad = &m->ops[op_at(m, j)];
+        uint16_t prev = j > i ? op->out : NONE16;
         if (prev != NONE16) {
             if (ad->in0 != prev && ad->in1 != prev) return 0;
             if (last[prev] != j) return 0;
@@ -277,8 +289,9 @@ static int match_tail(const mmrt_model_t *m, const int *last, int i, int n_ops, 
         j++;
     }
     if (j == i || j >= n_ops) return 0;
-    const mmrt_op_t *lu = &m->ops[j];
-    if (!is_relu_lut(m, lu) || lu->in0 != m->ops[j - 1].out || last[m->ops[j - 1].out] != j) return 0;
+    const mmrt_op_t *lu = &m->ops[op_at(m, j)];
+    const uint16_t sum = m->ops[op_at(m, j - 1)].out;
+    if (!is_relu_lut(m, lu) || lu->in0 != sum || last[sum] != j) return 0;
     *out = lu->out;
     return j - i + 1;
 }
@@ -291,9 +304,10 @@ const int8_t *mmrt_run(mmrt_model_t *m, const int8_t *input, int T_in, int *T_ou
     const int n_ops = (int)h->n_ops;
     // last use of every tensor, so intermediates can be freed early
     int *last = (int *)calloc(h->n_tensors, sizeof(int));
-    for (int i = 0; i < n_ops; i++) {
-        last[m->ops[i].in0] = i;
-        if (m->ops[i].in1 != NONE16) last[m->ops[i].in1] = i;
+    for (int p = 0; p < n_ops; p++) {
+        const mmrt_op_t *op = &m->ops[op_at(m, p)];
+        last[op->in0] = p;
+        if (op->in1 != NONE16) last[op->in1] = p;
     }
     last[h->output] = n_ops;  // survives the run
     for (uint32_t i = 0; i < h->n_tensors; i++) {  // drop anything left from a previous run
@@ -325,7 +339,8 @@ const int8_t *mmrt_run(mmrt_model_t *m, const int8_t *input, int T_in, int *T_ou
 #define STREAM_END() do { } while (0)
 #endif
 
-    for (int i = 0; i < n_ops; i++) {
+    for (int p = 0; p < n_ops; p++) {
+        const int i = op_at(m, p);
         const mmrt_op_t *op = &m->ops[i];
 #if defined(MMRT_S3) || defined(MMRT_C1)
         // a block's tail (scale, residual add, ReLU) in one pass (the P4's: mmrt_port.c)
@@ -333,10 +348,12 @@ const int8_t *mmrt_run(mmrt_model_t *m, const int8_t *input, int T_in, int *T_ou
             const int8_t *a, *s, *r;
             int shift;
             uint16_t out;
-            int span = match_tail(m, last, i, n_ops, &a, &s, &r, &shift, &out);
+            int span = match_tail(m, last, p, n_ops, &a, &s, &r, &shift, &out);
             if (span) {
                 const int T = m->T[op->in0], C = m->tensors[op->in0].channels;
-                int8_t *y = (int8_t *)alloc((size_t)T * C);
+                // in place, where nobody else wants what goes in: one buffer less to fetch and to write back
+                const int same = last[op->in0] < p + span && op->in0 != h->input;
+                int8_t *y = same ? m->buf[op->in0] : (int8_t *)alloc((size_t)T * C);
                 if (!y) {
                     STREAM_END();
                     free(last);
@@ -347,20 +364,21 @@ const int8_t *mmrt_run(mmrt_model_t *m, const int8_t *input, int T_in, int *T_ou
 #else
                 mmrt_tail_c1(a, s, r, T, C, shift, 1, y);
 #endif
+                if (same) m->buf[op->in0] = NULL;
                 m->buf[out] = y;
                 m->T[out] = T;
-                if (mmrt_trace) mmrt_trace(i + span - 1, &m->ops[i + span - 1], y, T, C);
-                for (int j = i; j < i + span; j++) {  // free inputs whose last use was in the span
-                    uint16_t ins[2] = {m->ops[j].in0, m->ops[j].in1};
+                if (mmrt_trace) mmrt_trace(op_at(m, p + span - 1), &m->ops[op_at(m, p + span - 1)], y, T, C);
+                for (int j = p; j < p + span; j++) {  // free inputs whose last use was in the span
+                    uint16_t ins[2] = {m->ops[op_at(m, j)].in0, m->ops[op_at(m, j)].in1};
                     for (int k = 0; k < 2; k++) {
-                        if (ins[k] != NONE16 && last[ins[k]] >= i && last[ins[k]] < i + span &&
+                        if (ins[k] != NONE16 && last[ins[k]] >= p && last[ins[k]] < p + span &&
                             ins[k] != h->input && m->buf[ins[k]]) {
                             release(m->buf[ins[k]]);
                             m->buf[ins[k]] = NULL;
                         }
                     }
                 }
-                i += span - 1;
+                p += span - 1;
                 continue;
             }
         }
@@ -368,7 +386,7 @@ const int8_t *mmrt_run(mmrt_model_t *m, const int8_t *input, int T_in, int *T_ou
 #ifdef MMRT_S3
         // depthwise -> 1x1 whose only consumer it is: fused, the intermediate stays in SRAM
         if (!mmrt_use_ref && op->kind == MMRT_DWCONV && i + 1 < n_ops && m->ops[i + 1].kind == MMRT_CONV1X1 &&
-            m->ops[i + 1].in0 == op->out && last[op->out] == i + 1 && m->ops[i + 1].stride == 1) {
+            m->ops[i + 1].in0 == op->out && last[op->out] == p + 1 && m->ops[i + 1].stride == 1) {
             const mmrt_op_t *pw = &m->ops[i + 1];
             const int Tx = m->T[op->in0], Cx = m->tensors[op->in0].channels, N = m->tensors[pw->out].channels;
             const int T = conv_out_len(Tx, op->K, op->stride, op->pad);
@@ -385,11 +403,11 @@ const int8_t *mmrt_run(mmrt_model_t *m, const int8_t *input, int T_in, int *T_ou
                 m->buf[pw->out] = y;
                 m->T[pw->out] = T;
                 if (mmrt_trace) mmrt_trace(i + 1, pw, y, T, N);
-                if (last[op->in0] <= i + 1 && op->in0 != h->input && m->buf[op->in0]) {
+                if (last[op->in0] <= p + 1 && op->in0 != h->input && m->buf[op->in0]) {
                     release(m->buf[op->in0]);
                     m->buf[op->in0] = NULL;
                 }
-                i += 1;
+                p += 1;
                 continue;
             }
             release(y);
@@ -540,7 +558,7 @@ const int8_t *mmrt_run(mmrt_model_t *m, const int8_t *input, int T_in, int *T_ou
         // free inputs whose last use was this op
         uint16_t ins[2] = {op->in0, op->in1};
         for (int k = 0; k < 2; k++) {
-            if (ins[k] != NONE16 && last[ins[k]] == i && ins[k] != h->input && m->buf[ins[k]]) {
+            if (ins[k] != NONE16 && last[ins[k]] == p && ins[k] != h->input && m->buf[ins[k]]) {
                 release(m->buf[ins[k]]);
                 m->buf[ins[k]] = NULL;
             }

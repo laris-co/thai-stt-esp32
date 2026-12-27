@@ -556,15 +556,28 @@ typedef struct {
 } __attribute__((aligned(16))) mmrt_p4_tail_t;
 void mmrt_p4_tail_row(int8_t *y, const int8_t *a, const int8_t *s, const int8_t *r, const mmrt_p4_tail_t *t);
 
+typedef struct {
+    mmrt_p4_tail_t t;
+    const int8_t *a, *s, *r;
+    int8_t *y;
+    int C;
+} tail_job_t;
+
+static void tail_frames(void *arg, int t0, int t1)
+{
+    const tail_job_t *j = (const tail_job_t *)arg;
+    for (int i = t0; i < t1; i++) {
+        const size_t off = (size_t)i * j->C;
+        mmrt_p4_tail_row(j->y + off, j->a + off, j->s, j->r ? j->r + off : NULL, &j->t);
+    }
+}
+
 static void tail_p4(const int8_t *a, const int8_t *s, const int8_t *r, int T, int C, int shift, int relu, int8_t *y)
 {
-    mmrt_p4_tail_t t = {C / 16, shift, relu, 0, {0}, {0}, {0}};
-    rnd_factors(t.rnd_a, t.rnd_b, shift);
-    memset(t.ones, 1, 16);
-    for (int i = 0; i < T; i++) {
-        const size_t off = (size_t)i * C;
-        mmrt_p4_tail_row(y + off, a + off, s, r ? r + off : NULL, &t);
-    }
+    tail_job_t j = {{C / 16, shift, relu, 0, {0}, {0}, {0}}, a, s, r, y, C};
+    rnd_factors(j.t.rnd_a, j.t.rnd_b, shift);
+    memset(j.t.ones, 1, 16);
+    split_frames(tail_frames, &j, T);
 }
 
 // the vector tail against C, once: with and without the scale and the residual, every shift
