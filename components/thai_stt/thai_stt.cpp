@@ -115,7 +115,7 @@ void ThaiStt::loop() {
     if (!quietly || s_out.text[0]) this->on_text_.trigger(spaced(s_out.text), s, took);
     s_news = true;                                             // from here on the next recording may begin
   }
-  if (millis() - this->ticked_ < 60 && !s_news) return;
+  if (millis() - this->ticked_ < 60 && !s_news && !s_part) return;
   this->ticked_ = millis();
 #ifdef USE_LVGL
   if (s_root) {

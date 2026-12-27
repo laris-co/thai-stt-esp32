@@ -35,7 +35,7 @@ static constexpr int RATE = 16000, CHUNK = 320;                            // sa
 static constexpr int BEFORE = 4800, AFTER = 3200, MOST = BEFORE + 10 * RATE;   // 0.3 s from before the press, 0.2 s after the release, at most 10.3 s
 static constexpr int KEPT = 8 * RATE;                                      // in the ring
 static constexpr int LEAD = RATE * 6 / 10;                                 // a voice is noticed by its vowels: the consonants before the first one belong to it
-static constexpr int STEP = RATE / 2, DOUBT = RATE * 3 / 2;                // new sound for the next look; this long without a word is noise
+static constexpr int STEP = RATE / 4, DOUBT = RATE * 3 / 2;                // new sound for the next look; this long without a word is noise
 static constexpr int LATE = RATE * 8 / 10;                                 // but not its end: a word that began there may not be in the look's text yet
 static constexpr float PAUSE = 0.8f;                                       // seconds without a word: OVER; twice as long: SILENT
 static constexpr int MUTE = 15;                                            // and so many pieces of 20 ms without a voice: quick or soft words come late to the recogniser

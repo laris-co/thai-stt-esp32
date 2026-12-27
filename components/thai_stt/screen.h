@@ -1,6 +1,6 @@
 // The screen of a board that writes down what is said: 320x240 or upright with touch, or 240x240 with a knob. On top what it is doing
 // and whether the microphone is open; then the words, as they come; at the bottom how busy the chip is, and how loud it is.
-// All of it belongs to the task that LVGL runs in: screen() once, tick() about every 60 ms, and at once when a text is ready. The other tasks only set the facts below.
+// All of it belongs to the task that LVGL runs in: screen() once, tick() about every 60 ms, and at once when there are new words. The other tasks only set the facts below.
 #pragma once
 #ifdef THAI_STT_APP                                          // ESPHome puts every header of a component into its main.cpp: this one is for the app's own file only
 #include <algorithm>
