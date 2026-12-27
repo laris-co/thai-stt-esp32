@@ -5,9 +5,9 @@ simulator that comes with it.
 
 - **It fits.** All 395 layers run on the KPU, none is left to the processor. That includes the ones we had doubts about: filters over time with up to 41 taps,
   the mean over the whole recording, the sigmoid.
-- **8 bits are enough.** In 84 sounds, most of them noisy, the KPU in the simulator has 196 of 2,373 letters wrong. For the same input the boards' engine has
-  198 wrong.
-- **But it is not the engine bit for bit.** Of the 84 texts 65 are the same. The KPU rounds in another way, and nncase gives it other steps for its 8-bit
+- **8 bits are enough**, as far as four sentences can tell. In 164 sounds, most of them noisy, the KPU in the simulator has 411 of 4,633 letters wrong, or 431:
+  that depends on the recordings that nncase looks at first. For the same input the boards' engine has 402 wrong. Mere chance would give about 16 more or less.
+- **But it is not the engine bit for bit.** Of the 164 texts 126 are the same. The KPU rounds in another way, and nncase gives it other steps for its 8-bit
   numbers.
 - **The file has 13 MB instead of 6**, because nncase has no weights of 4 bits. And every file is for one length of sound: shorter ones have to be filled up.
 - **Nobody has seen how fast it is.** Below are two estimates, and they are no more than that.
@@ -38,9 +38,13 @@ rest. [engine.c](engine.c) is our engine as a PC program that shows every layer 
 not enough: 86 operations were left to the processor, the file had 18 MB, and nncase said nothing about it. `kpu.py` gives it eight searchers instead, which are
 done within seconds, on two processors as well. And it stops if anything is left to the processor.
 
-**Two runs of `compile` do not give quite the same file.** nncase measures the steps of the 8-bit numbers anew every time. Of three files for 5 s, any two were
-different in 4 to 16 bytes. With two of them the 84 sounds had 196 and 197 wrong letters, and 83 of the texts were the same. With our own steps
+**Two runs of `compile` do not always give the same file.** nncase measures the steps of the 8-bit numbers anew every time. Five runs for 5 s gave three files,
+any two of them different in 4 to 16 bytes. With two of these the 84 sounds had 196 and 197 wrong letters, and 83 of the texts were the same. With our own steps
 (`--steps model`, see below) every run gave the same bytes.
+
+**Whose tools these are.** nncase is by Canaan, who also make the K230. Its [source](https://github.com/kendryte/nncase) is public, but not that of the part for
+the KPU and of the simulator: these come ready built, as the package `nncase-kpu`. Both packages are under the Apache License 2.0. The [Dockerfile](Dockerfile)
+fetches them, and nothing of them is in this repository.
 
 ## What runs where
 
@@ -95,13 +99,25 @@ loudness. Letters that the text has wrong, against what was said. Everybody gets
 | all, without the search | 2,373 | 276 | 266 | 237 | 301 | 248 |
 
 - For "KPU, 8 bits" nncase finds the steps of the numbers itself: it looks at the smallest and the largest number of every layer in four recordings.
-- "KPU, our steps" (`--steps model`) takes them out of our `.mmrt` file and needs no recordings. That is worse: 18 letters more, where mere chance would give
-  about 8 more or less, and 64 more without the search, where chance would give 15. Rounding alone can do that: with halves to even, our own engine has 221
-  wrong.
+- "KPU, our steps" (`--steps model`) takes them out of our `.mmrt` file and needs no recordings. Without the search that is worse, with it not for certain: see
+  the longer count below. Rounding alone can do as much: with halves to even, our own engine has 221 letters wrong here.
 - Our steps are powers of two and count from -128, even where no number is below zero. nncase's are finer, 1.9 times in the middle.
-- Two of the four sentences are also among the recordings that nncase looks at. The other two by themselves: 21 letters wrong with the engine, 26 with nncase's
-  steps, 33 with ours.
 - 12 bits (`--data int16`) are not better than 8, and by nncase's model of the time they take more than twice as long.
+
+**Is that luck?** Partly. Two of the four sentences are also among the recordings that nncase looks at. So we made a second file, for which it looked at the
+other two (`MEASURE` in [kpu.py](kpu.py), then `engine` and `compile` again), and four more noises (`--noises 8`). Letters that are wrong, and in brackets
+without the search:
+
+| sounds | letters | engine | floating point | **KPU, 8 bits** | KPU, the second file | KPU, our steps |
+|---|---|---|---|---|---|---|
+| the 84 from above | 2,373 | 198 (276) | 203 (266) | 196 (237) | 222 (274) | 214 (301) |
+| 80 with the new noises | 2,260 | 204 (241) | 205 (254) | 215 (247) | 209 (260) | 216 (275) |
+| **together** | **4,633** | **402 (517)** | **408 (520)** | **411 (484)** | **431 (534)** | **430 (576)** |
+
+- Mere chance would put 9 to 19 letters between two numbers of the last line. So with the search none of the ways is clearly better or worse than the engine.
+  The second file comes closest to that: 29 letters more, which chance would give in one of sixteen cases.
+- Without the search our steps are worse than everything else: 42 to 92 letters more, where chance would give 18 or 19.
+- Every sentence only with the file for which nncase had not looked at it: 426 letters wrong. Only with the other one: 416. That is no more than chance either.
 
 ## Where the differences come from
 
@@ -133,11 +149,13 @@ arithmetic.
 | 2. as many multiplications a second as the maker says of other networks | 4 to 34 ms | 8 to 69 ms |
 
 **1.** The model takes 600 billion multiplications a second, 25.6 GB/s in the KPU's own memory and 3.2 GB/s through the common memory. In every part of the
-program the slowest of them counts. `compile` puts in what the compiler has written down: for 10.3 s 2,848 million multiplications, 8.9 MB of data and 10.9 MB
-of weights through the common memory. Computing alone would take 4.7 ms. What holds it up is the KPU's own memory, with 11.8 ms.
+program the slowest of them counts; in 22 of our 43 parts the time for fetching and storing the data is added to that. `compile` puts in what the compiler has
+written down: for 10.3 s 2,848 million multiplications, 8.9 MB of data and 10.9 MB of weights through the common memory. Computing alone would take 4.7 ms. What
+holds it up is the KPU's own memory, with 11.8 ms.
 
 Is that model any good? [yardstick.py](yardstick.py) puts networks for pictures through it whose speed the maker of nncase
-[publishes](https://github.com/kendryte/nncase#benchmark-test). How that was measured, and what else is in those times, the list does not say.
+[publishes](https://github.com/kendryte/nncase#benchmark-test). How that was measured, and what else is in those times, the list does not say. It has nine
+networks. The fastest and the slowest of them, in multiplications a second, are among these four.
 
 | | million multiplications | parts | left to the processor | the model | the maker | billion multiplications a second, by the maker |
 |---|---|---|---|---|---|---|
@@ -148,8 +166,9 @@ Is that model any good? [yardstick.py](yardstick.py) puts networks for pictures 
 | ours, 5 s | 1,410 | 43 | nothing | 8.0 ms | ? | ? |
 | ours, 10.3 s | 2,848 | 43 | nothing | 13.0 ms | ? | ? |
 
-For the first two the model comes within a tenth of the maker's numbers. For YOLOv8n-pose it is 2.6 times too fast. Ours lies between them: nothing is left to
-the processor, but there are 43 parts to start, and what they hand on goes through the common memory.
+For the first two the model comes within a tenth of the maker's numbers. For YOLOv8n-pose it is 2.6 times too fast, and that network went in without the
+arithmetic behind its outputs. Ours lies between them: nothing is left to the processor, but there are 43 parts to start, and what they hand on goes through the
+common memory.
 
 **2.** This one only counts: our multiplications, done as fast as in the last column of that table.
 
