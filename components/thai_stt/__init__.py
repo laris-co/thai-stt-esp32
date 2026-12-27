@@ -35,6 +35,7 @@ CONF_LANGUAGE_MODEL = "language_model"
 CONF_ON_TEXT = "on_text"
 CONF_ON_DONE = "on_done"
 CONF_ON_CHANGE = "on_change"
+CONF_PATIENCE = "patience"
 CONF_LAB = "lab"
 
 
@@ -68,6 +69,10 @@ CONFIG_SCHEMA = cv.All(
             cv.Optional(CONF_ON_DONE): automation.validate_automation(single=True),
             # somebody has closed or opened the microphone at the screen
             cv.Optional(CONF_ON_CHANGE): automation.validate_automation(single=True),
+            # after so long a silence a sentence has ended, if its text is there by then. Less: the text comes sooner, but more sentences are cut in two
+            cv.Optional(CONF_PATIENCE, default="900ms"): cv.All(
+                cv.positive_time_period_milliseconds, cv.Range(min=cv.TimePeriod(milliseconds=600), max=cv.TimePeriod(milliseconds=900))
+            ),
             # to find out why a word is wrong: every recording with its text goes out over USB
             cv.Optional(CONF_LAB, default=False): cv.boolean,
         }
@@ -111,6 +116,7 @@ async def to_code(config):
     for conf, trigger in ((CONF_ON_DONE, var.get_done_trigger()), (CONF_ON_CHANGE, var.get_change_trigger())):
         if conf in config:
             await automation.build_automation(trigger, [], config[conf])
+    cg.add(var.patience(config[CONF_PATIENCE]))
     if config[CONF_LAB]:
         cg.add_define("THAI_STT_LAB")
     lm = config.get(CONF_LANGUAGE_MODEL)

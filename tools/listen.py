@@ -9,6 +9,7 @@ A finger is on the screen (or the knob is held) between the seconds `press` and 
   VOICE=0      only the finger begins a recording
   MUTE="3 8"   the microphone is closed between these seconds
   SINGLE=1     one sentence at a time on the screen, instead of what was said within 3 s as one text
+  PATIENCE=700 a sentence has ended after so many ms of silence, if its text is there by then: 600 to 900, without it 900
   STATES=1     every change of the state, too"""
 
 import os

@@ -211,6 +211,7 @@ extern "C" void app_main() {
   if (nvs_flash_init() != ESP_OK) nvs_flash_erase(), nvs_flash_init();
   s_gain = std::max(0, std::min(NGAINS - 1, setting("gain", s_gain)));
   s_auto = setting("hands_free", 1), s_mute = setting("mute", 0), s_debug = setting("strip", 1), s_single = setting("single", 0);
+  s_patience = setting("patience", 900);                     // ms, 600 to 900: after so long a silence a sentence has ended, if its text is there by then
   int turned = setting("turned", 0) & 3;
   s_percent = 0;
 
