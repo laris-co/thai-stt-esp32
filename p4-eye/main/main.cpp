@@ -138,7 +138,8 @@ static void stt_task(void *) {
 }
 
 // ---- the screen ----
-// bsp_display_start() without its input devices, and turned by software: turning the ST7789 itself shifts a 240x240 window by 80 rows at 90 and 180 degrees
+// After bsp_display_lcd_init() in espressif/esp32_p4_eye 2.0.3, Copyright 2025-2026 Espressif Systems (Shanghai) CO LTD, Apache-2.0 (LICENSES/Apache-2.0.txt).
+// Changed: bsp_display_start() without its input devices, and turned by software: turning the ST7789 itself shifts a 240x240 window by 80 rows at 90 and 180 degrees
 static lv_display_t *display_start() {
   lvgl_port_cfg_t lp = ESP_LVGL_PORT_INIT_CONFIG();
   lp.task_stack = 16 * 1024;                                 // it draws the letters from the font file and breaks the lines of the text

@@ -9,8 +9,12 @@
   hours of open recordings: Porjai, Common Voice, FLEURS. Format: MMRT, version 2.
 - **Language model**: sequences of up to five word pieces, counted in the same recordings' texts, in everyday sentences (scb-mt-en-th-2020) and in Thai Wikipedia.
 - They belong together: both use the 512 pieces of `components/thai_stt/pieces.h`. How they were made: [training/](../training/).
-- **Licence: [CC BY-SA 4.0](../LICENSES/CC-BY-SA-4.0.txt)**, because of the data they learned from ([CREDITS.md](../CREDITS.md)). You may use them for anything, also commercially; name the
-  source, and give your changed models away under the same licence.
+- **Licence: [CC BY-SA 4.0](../LICENSES/CC-BY-SA-4.0.txt)**, because of the data they learned from ([CREDITS.md](../CREDITS.md)). Name the source, say what
+  you changed, and pass changed models on under the same licence.
+- **Commercial use**: CC BY-SA 4.0 allows it. But a small part of what they learned from is not for commercial use or has no licence: most of the music, the sounds from videos, 1 % of
+  the everyday sentences. Whether that touches the finished files is not settled. Ask a lawyer before you sell something with them.
+- **A credit to copy**: *Thai speech to text models from github.com/laris-co/thai-stt-esp32, CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Trained from NVIDIA's
+  stt_en_citrinet_256_ls with the Porjai Thai voice dataset (CMKL University, SLSCU), Common Voice (Mozilla), FLEURS (Google), scb-mt-en-th-2020 (VISTEC-depa, Siam Commercial Bank) and Thai Wikipedia.*
 
 ## What they cannot do
 

@@ -1,3 +1,4 @@
+// From BabyTalk (github.com/tlack/babytalk), stt/main/ at 25c9a73, changed here. Copyright (c) 2026 Thomas Lackner, MIT: mmrt/LICENSE
 // Portable Citrinet front end + CTC decoder. Plain C, no ESP-IDF: the same file
 // builds on the host (stt/host_test) to be checked against the Python pipeline.
 #pragma once

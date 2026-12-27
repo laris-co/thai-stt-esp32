@@ -1,3 +1,4 @@
+// From BabyTalk (github.com/tlack/babytalk), stt/main/ at 25c9a73, changed here. Copyright (c) 2026 Thomas Lackner, MIT: mmrt/LICENSE
 #pragma GCC optimize("O2")  // ESPHome builds for size
 #include "stt_core.h"
 

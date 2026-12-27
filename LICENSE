@@ -20,5 +20,6 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-This licence covers the code. The files in model/, the font and the engine in
-components/thai_stt/mmrt have licences of their own: see CREDITS.md.
+This licence covers our own code. Not covered: model/, training/pieces/,
+test/speech/, and in components/thai_stt/ the folders mmrt/ and font/ and the
+files stt_core.c, stt_core.h, citrinet_tables.h and pieces.h: see CREDITS.md.

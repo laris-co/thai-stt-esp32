@@ -99,8 +99,9 @@ In worse conditions, letters wrong per 100 (300 sentences of each set; the noise
 | Common Voice | 5.0 | 7.5 | 6.2 | 9.3 | 15.1 | 17.1 |
 | FLEURS | 8.5 | 9.9 | 8.9 | 11.3 | 15.8 | 18.2 |
 
-What it is bad at: English words, rare names, two people at once, loud music. Now and then it writes a short word for a noise. The board leaves out what the network itself
-hardly believes, and texts that are nothing but a grunt like อืม or โอ้, because that is what most noises become. More in [model/README.md](model/README.md).
+What it is bad at: English words, rare names, two people at once, loud music. Now and then it writes a short word for a noise. The board leaves out a text
+when two things are true at once: the network itself hardly believes it, and the sound does not change the way a spoken word does. It also leaves out texts that are nothing but a
+grunt like อืม or โอ้, because that is what most noises become. More in [model/README.md](model/README.md).
 
 ## How it works
 
@@ -117,4 +118,5 @@ hardly believes, and texts that are nothing but a grunt like อืม or โอ
 
 ## Licences
 
-Code: [MIT](LICENSE). Models: [CC BY-SA 4.0](LICENSES/CC-BY-SA-4.0.txt), because of the recordings they learned from. All parts and their authors: [CREDITS.md](CREDITS.md).
+Code: [MIT](LICENSE). Models: [CC BY-SA 4.0](LICENSES/CC-BY-SA-4.0.txt), because of the recordings they learned from. A finished ES3C28P program as a
+whole: GPL 3.0, because of ESPHome. All parts and their authors, and what goes along when you hand on a board: [CREDITS.md](CREDITS.md).
