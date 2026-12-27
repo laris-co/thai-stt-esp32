@@ -1,0 +1,10 @@
+# As in ../p4-eye/sdkconfig.defaults, without the screen
+# CONFIG_ESP32P4_SELECTS_REV_LESS_V3 is not set
+CONFIG_ESP32P4_REV_MIN_301=y
+CONFIG_COMPILER_OPTIMIZATION_PERF=y
+CONFIG_ESPTOOLPY_FLASHMODE_QIO=y
+CONFIG_SPIRAM_SPEED_200M=y
+CONFIG_CACHE_L2_CACHE_256KB=y
+CONFIG_CACHE_L2_CACHE_LINE_128B=y
+# with its usual messages the bootloader does not fit in front of the partition table
+CONFIG_BOOTLOADER_LOG_LEVEL_WARN=y

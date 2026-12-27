@@ -10,3 +10,5 @@ dependencies.lock
 .DS_Store
 test/.build/
 test/out/
+bench/build*/
+bench/clips.bin

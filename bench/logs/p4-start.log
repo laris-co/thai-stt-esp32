@@ -1,0 +1,97 @@
+ESP-ROM:esp32p4-eco7-20260109
+ESP-ROM:esp32p4-eco7-20260109
+Build:Jan  9 2026
+rst:0x17 (CHIP_USB_UART_RESET),boot:0x30c (SPI_FAST_FLASH_BOOT)
+Core0 Saved PC:0x4ff515ea
+Core1 Saved PC:0x4fc06020
+SPI mode:DIO, clock div:1
+load:0x4ffb60d0,len:0x12c8
+load:0x4ffac2c0,len:0xee0
+load:0x4ffaefc0,len:0x35ec
+entry 0x4ffac2c0
+I (50) hex_psram: vendor id    : 0x0d (AP)
+I (50) hex_psram: Latency      : 0x01 (Fixed)
+I (50) hex_psram: DriveStr.    : 0x00 (25 Ohm)
+I (51) hex_psram: dev id       : 0x03 (generation 4)
+I (51) hex_psram: density      : 0x07 (256 Mbit)
+I (51) hex_psram: good-die     : 0x06 (Pass)
+I (52) hex_psram: SRF          : 0x02 (Slow Refresh)
+I (52) hex_psram: BurstType    : 0x00 ( Wrap)
+I (52) hex_psram: BurstLen     : 0x03 (2048 Byte)
+I (53) hex_psram: BitMode      : 0x01 (X16 Mode)
+I (53) hex_psram: Readlatency  : 0x04 (14 cycles@Fixed)
+I (53) hex_psram: DriveStrength: 0x00 (1/1)
+I (54) MSPI Timing: Enter psram timing tuning
+I (209) esp_psram: Found 32MB PSRAM device
+I (209) esp_psram: Speed: 200MHz
+I (212) hex_psram: psram CS IO is dedicated
+I (212) cpu_start: Multicore app
+I (661) esp_psram: SPI SRAM memory test OK
+I (670) cpu_start: Pro cpu start user code
+I (670) cpu_start: cpu freq: 400000000 Hz
+I (670) app_init: Application information:
+I (670) app_init: Project name:     thai-stt-bench
+I (671) app_init: App version:      1
+I (671) app_init: Compile time:     Dec 27 2026 13:44:36
+I (671) app_init: ELF file SHA256:  ef26a6487...
+I (671) app_init: ESP-IDF:          v5.5.6-787-g3da43e9ec1b
+I (671) efuse_init: Min chip rev:     v3.1
+I (672) efuse_init: Max chip rev:     v3.99 
+I (672) efuse_init: Chip rev:         v3.2
+I (672) heap_init: Initializing. RAM available for dynamic allocation:
+I (672) heap_init: At 4FF5A430 len 00060B90 (386 KiB): RETENT_RAM
+I (672) heap_init: At 4FFBAFC0 len 00004BF0 (18 KiB): RAM
+I (673) heap_init: At 50108080 len 00007F80 (31 KiB): RTCRAM
+I (673) heap_init: At 30100248 len 00001DB8 (7 KiB): SPM
+I (673) esp_psram: Adding pool of 32768K of PSRAM memory to heap allocator
+I (674) spi_flash: detected chip: generic
+I (674) spi_flash: flash io: qio
+I (674) sleep_gpio: Configure to isolate all GPIO pins in sleep state
+I (675) sleep_gpio: Enable automatic switching of GPIO sleep configuration
+I (675) main_task: Started on CPU0
+I (675) esp_psram: Reserving pool of 32K of internal memory for DMA/internal allocations
+I (676) main_task: Calling app_main()
+I (676) main_task: Returned from app_main()
+BENCH START esp32p4 v3.2 400 MHz, flash qio, words in PSRAM, weights in PSRAM, free 416 KB inside, then 164 KB (largest piece 88 KB), 21173 KB PSRAM, 5 clips, 7 runs
+FIRST short 440 ms
+TEXT short ฝนตกอย่างหนักมากขึ้น
+TEXT middle คุณบอกฉันได้ไหมว่ามันเจ็บที่ไหน
+TEXT long ฉันจองโรงแรมในบาหลีประเทศอินโดนีเซียสำหรับวันหยุดนี้ฝนตกอย่างหนักมากเมื่อคืนนี้
+TEXT middle-noise คุณบอกฉันได้ไหมว่ามันเจ็บที่ไหน
+TEXT long-noise ฉันจองโรงแรมในบลีประเทศอินโดนีเซียสำหรับวันนี้ฝนตกอย่างหนักมากไม่เคย
+BENCH short run 0 samples 36800 ahead 59 left 6.0 net 230.3 text 14.5 all 250.9 ms crc 64acf06f words f8e295f1
+BENCH middle run 0 samples 74304 ahead 120 left 10.9 net 430.5 text 9.8 all 451.3 ms crc 30db36cb words ec1e4904
+BENCH long run 0 samples 164800 ahead 267 left 25.4 net 1017.7 text 32.0 all 1075.2 ms crc bcc78cc6 words c4e7394e
+BENCH middle-noise run 0 samples 74304 ahead 121 left 11.0 net 430.7 text 11.5 all 453.3 ms crc e2569f49 words ec1e4904
+BENCH long-noise run 0 samples 164800 ahead 268 left 25.6 net 1017.9 text 104.6 all 1148.2 ms crc e53b9cf4 words e2d455a8
+BENCH short run 1 samples 36800 ahead 59 left 6.0 net 230.6 text 14.5 all 251.2 ms crc 64acf06f words f8e295f1
+BENCH middle run 1 samples 74304 ahead 120 left 10.9 net 430.5 text 9.8 all 451.3 ms crc 30db36cb words ec1e4904
+BENCH long run 1 samples 164800 ahead 268 left 25.4 net 1018.4 text 32.0 all 1075.8 ms crc bcc78cc6 words c4e7394e
+BENCH middle-noise run 1 samples 74304 ahead 121 left 11.0 net 430.6 text 11.5 all 453.2 ms crc e2569f49 words ec1e4904
+BENCH long-noise run 1 samples 164800 ahead 268 left 25.6 net 1018.7 text 104.6 all 1149.0 ms crc e53b9cf4 words e2d455a8
+BENCH short run 2 samples 36800 ahead 59 left 6.0 net 230.7 text 14.5 all 251.3 ms crc 64acf06f words f8e295f1
+BENCH middle run 2 samples 74304 ahead 120 left 10.9 net 430.4 text 9.8 all 451.2 ms crc 30db36cb words ec1e4904
+BENCH long run 2 samples 164800 ahead 267 left 25.4 net 1018.5 text 32.0 all 1075.9 ms crc bcc78cc6 words c4e7394e
+BENCH middle-noise run 2 samples 74304 ahead 121 left 11.0 net 430.7 text 11.5 all 453.3 ms crc e2569f49 words ec1e4904
+BENCH long-noise run 2 samples 164800 ahead 268 left 25.6 net 1018.4 text 104.6 all 1148.6 ms crc e53b9cf4 words e2d455a8
+BENCH short run 3 samples 36800 ahead 59 left 6.0 net 230.7 text 14.5 all 251.2 ms crc 64acf06f words f8e295f1
+BENCH middle run 3 samples 74304 ahead 120 left 10.9 net 430.5 text 9.8 all 451.3 ms crc 30db36cb words ec1e4904
+BENCH long run 3 samples 164800 ahead 267 left 25.4 net 1018.1 text 32.0 all 1075.5 ms crc bcc78cc6 words c4e7394e
+BENCH middle-noise run 3 samples 74304 ahead 121 left 11.0 net 430.6 text 11.5 all 453.2 ms crc e2569f49 words ec1e4904
+BENCH long-noise run 3 samples 164800 ahead 268 left 25.6 net 1021.5 text 104.6 all 1151.8 ms crc e53b9cf4 words e2d455a8
+BENCH short run 4 samples 36800 ahead 59 left 6.0 net 231.7 text 14.6 all 252.2 ms crc 64acf06f words f8e295f1
+BENCH middle run 4 samples 74304 ahead 120 left 10.9 net 431.6 text 9.8 all 452.4 ms crc 30db36cb words ec1e4904
+BENCH long run 4 samples 164800 ahead 268 left 25.4 net 1020.3 text 32.0 all 1077.7 ms crc bcc78cc6 words c4e7394e
+BENCH middle-noise run 4 samples 74304 ahead 121 left 11.0 net 432.3 text 11.5 all 454.9 ms crc e2569f49 words ec1e4904
+BENCH long-noise run 4 samples 164800 ahead 268 left 25.6 net 1021.4 text 104.6 all 1151.6 ms crc e53b9cf4 words e2d455a8
+BENCH short run 5 samples 36800 ahead 59 left 6.0 net 231.2 text 14.6 all 251.8 ms crc 64acf06f words f8e295f1
+BENCH middle run 5 samples 74304 ahead 120 left 10.9 net 431.6 text 9.8 all 452.4 ms crc 30db36cb words ec1e4904
+BENCH long run 5 samples 164800 ahead 268 left 25.4 net 1021.9 text 32.0 all 1079.3 ms crc bcc78cc6 words c4e7394e
+BENCH middle-noise run 5 samples 74304 ahead 121 left 11.0 net 431.6 text 11.5 all 454.2 ms crc e2569f49 words ec1e4904
+BENCH long-noise run 5 samples 164800 ahead 268 left 25.6 net 1021.4 text 104.6 all 1151.7 ms crc e53b9cf4 words e2d455a8
+BENCH short run 6 samples 36800 ahead 59 left 6.0 net 231.2 text 14.5 all 251.8 ms crc 64acf06f words f8e295f1
+BENCH middle run 6 samples 74304 ahead 120 left 10.9 net 431.9 text 9.8 all 452.7 ms crc 30db36cb words ec1e4904
+BENCH long run 6 samples 164800 ahead 268 left 25.4 net 1020.5 text 32.0 all 1077.9 ms crc bcc78cc6 words c4e7394e
+BENCH middle-noise run 6 samples 74304 ahead 121 left 11.0 net 431.5 text 11.5 all 454.1 ms crc e2569f49 words ec1e4904
+BENCH long-noise run 6 samples 164800 ahead 268 left 25.6 net 1021.0 text 104.6 all 1151.2 ms crc e53b9cf4 words e2d455a8
+BENCH DONE, least free 60 KB inside, 11566 KB PSRAM, stack left 9212
