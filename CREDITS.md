@@ -48,7 +48,8 @@ Common Voice is CC0, but Mozilla [asks](https://github.com/mozilla/legal-docs/bl
   - the echoes of 271 real rooms by [Traer and McDermott](https://mcdermottlab.mit.edu/Reverb/IR_Survey.html) (MIT), *PNAS* 2016. Their page names no licence.
 
 Two other recognisers helped with the published network. [Pruksa](https://huggingface.co/geniustree/pruksa) v3 by Genius-Tree Co., Ltd. (CC BY-SA 4.0) chose the sounds in which
-nobody speaks. The labels of 173 pieces of FLEURS recordings came from another one; which, we have not traced yet.
+nobody speaks. [Pathumma](https://huggingface.co/nectec/Pathumma-stt-th-fastconformer-rnnt-large) (FastConformer, large) by NECTEC
+([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) wrote the labels of 173 pieces of FLEURS recordings.
 
 ## In a finished firmware
 
