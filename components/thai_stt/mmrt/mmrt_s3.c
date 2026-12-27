@@ -85,6 +85,8 @@ typedef void (*part_fn)(void *arg, int part);
 static part_fn s_fn;
 static void *s_arg;
 static SemaphoreHandle_t s_go, s_done;
+// Half h of a fused op's weights is in SRAM (see "fused depthwise -> 1x1" below)
+static SemaphoreHandle_t s_half[2];
 
 int64_t mmrt_s3_part_us[2];  // wall time of each core's part in the last split call
 // Profiling counters (cumulative, reset by the caller): 1x1 weight staging and compute
@@ -113,6 +115,8 @@ static void ensure_worker(void)
     if (!s_go) {
         s_go = xSemaphoreCreateBinary();
         s_done = xSemaphoreCreateBinary();
+        s_half[0] = xSemaphoreCreateBinary();
+        s_half[1] = xSemaphoreCreateBinary();
         xTaskCreatePinnedToCore(worker, "mmrt_w0", 4096, NULL, MMRT_HELPER_PRIORITY, NULL, 0);
     }
 }
@@ -179,7 +183,31 @@ void mmrt_s3_deinit(void)
     s_wstage1 = NULL;
 }
 
+// ---------------------------------------------------------------- weights into SRAM
+void mmrt_s3_cb4_pairs(uint32_t *pairs, const int8_t *levels);
+void mmrt_s3_cb4_rows2(int8_t *dst, const uint8_t *idx, const uint32_t *pairs, int n2);
+
+// As mmrt_wload, with a tile's 4 KB of SRAM for the tables of the fast CB4 decoder (a tile is free while weights are
+// loaded): about one cycle per weight, against nearly five for mmrt_s3_cb4_group, which needs no such place.
+#define PAIRS_BYTES (4 * 256 * 4)
+_Static_assert(TILE * TILE_C >= PAIRS_BYTES, "the decoder's tables do not fit a tile");
+static void wload(int8_t *dst, const int8_t *w, int wfmt, int C, int g0, int ng, int core)
+{
+    const size_t gb = mmrt_wgroup_bytes(C, wfmt);
+    const uint8_t *src = (const uint8_t *)w + (size_t)g0 * gb;
+    if (wfmt != MMRT_W_CB4 || C % 2 || (((uintptr_t)src | (uintptr_t)dst) & 15)) {
+        mmrt_wload(dst, w, wfmt, C, g0, ng);
+        return;
+    }
+    uint32_t *pairs = (uint32_t *)s_tile[core];
+    for (int g = 0; g < ng; g++, src += gb, dst += (size_t)C * 16) {
+        mmrt_s3_cb4_pairs(pairs, (const int8_t *)src);
+        mmrt_s3_cb4_rows2(dst, src + 256, pairs, C / 2);
+    }
+}
+
 // ---------------------------------------------------------------- weight streaming
+// (Not used any more, see mmrt_s3_stream_max_T; it may still help where the weights lie in flash.)
 // Short inputs: 1x1 weights must come out of flash (~310 ms per inference, flash-bus
 // bound -- two cores copy no faster than one) but compute is small. So core 0 becomes a
 // streamer that copies the upcoming 1x1 layers' weights, whole output-channel groups at a
@@ -200,7 +228,7 @@ static struct {
     int active;
 } S;
 
-int mmrt_s3_stream_max_T = 250;  // input frames (2.5 s); measured crossover ~2.7 s. 0 disables
+int mmrt_s3_stream_max_T = 0;    // input frames; 0: never. With the fast decoder two computing cores are quicker at every length
 
 static int slot_groups(int C)
 {
@@ -221,7 +249,7 @@ static void streamer(void *arg, int part)
             xSemaphoreTake(S.free_slots, portMAX_DELAY);
             if (S.stop) return;
             int64_t t0 = esp_timer_get_time();
-            mmrt_wload(S.slot[s], op->w, op->wfmt, op->C, g0, ng);
+            wload(S.slot[s], op->w, op->wfmt, op->C, g0, ng, 0);
             mmrt_s3_stage_us[0] += esp_timer_get_time() - t0;
             S.desc[s].op = i;
             S.desc[s].g0 = g0;
@@ -297,13 +325,12 @@ static void part_range(int n, int part, int *b, int *e)
 // packed little-endian (20 bytes), each half padded to 32 bytes.
 static void pack_bias(const int32_t *bias, int N, uint8_t *dst)
 {
-    memset(dst, 0, (size_t)N / 16 * 64);
-    for (int n = 0; n < N; n++) {
-        uint8_t *half = dst + (n / 16) * 64 + ((n % 16) / 8) * 32;
-        uint32_t v = (uint32_t)bias[n] & 0xfffff;
-        int bit = (n % 8) * 20;
-        for (int b = 0; b < 20; b++, bit++)
-            if (v >> b & 1) half[bit / 8] |= (uint8_t)(1u << (bit % 8));
+    for (int n = 0; n < N; n += 8, dst += 32) {
+        uint32_t v[8];
+        for (int i = 0; i < 8; i++) v[i] = (uint32_t)bias[n + i] & 0xfffff;
+        const uint32_t half[8] = {v[0] | v[1] << 20, v[1] >> 12 | v[2] << 8 | v[3] << 28, v[3] >> 4 | v[4] << 16,
+                                  v[4] >> 16 | v[5] << 4 | v[6] << 24, v[6] >> 8 | v[7] << 12};
+        memcpy(dst, half, 32);
     }
 }
 
@@ -328,7 +355,7 @@ static void c1_part(void *arg, int part)
     int64_t t0 = esp_timer_get_time();
     if (j->wfmt != MMRT_W_INT8 || (mmrt_s3_stage && !esp_ptr_internal(w))) {
         int8_t *buf = part == 1 ? s_wstage1 : s_wstage0;
-        mmrt_wload(buf, j->w, j->wfmt, j->C, j->g0 + b, e - b);
+        wload(buf, j->w, j->wfmt, j->C, j->g0 + b, e - b, core);
         w = buf;
     }
     int64_t t1 = esp_timer_get_time();
@@ -432,15 +459,30 @@ typedef struct {
     dw_job_t dw;         // dw.y unused
     int8_t *y;           // 1x1 output [T][N]
     int N, T;
-    const int8_t *wA, *wB;
+    const int8_t *w;     // the 1x1 weights as the model has them
+    int wfmt;
+    int8_t *wA, *wB;     // where their two halves go
     mmrt_s3_c1_t aA, aB;  // groups [0, aA.groups) in wA, the rest in wB
 } fused_job_t;
+
+// Each core loads one half of the weights (A core 0, B core 1). A tile's first pass uses a core's own half, so it is only
+// before its first second pass that it may have to wait for the other half.
+static void fused_load(const fused_job_t *j, int half)
+{
+    const int64_t t0 = esp_timer_get_time();
+    if (half) wload(j->wB, j->w, j->wfmt, j->dw.C, j->aA.groups, j->aB.groups, 1);
+    else wload(j->wA, j->w, j->wfmt, j->dw.C, 0, j->aA.groups, 0);
+    mmrt_s3_stage_us[half] += esp_timer_get_time() - t0;
+}
 
 static void fused_part(void *arg, int part)
 {
     fused_job_t *j = (fused_job_t *)arg;
     const int core = part == 1, C = j->dw.C;
-    int b, e;
+    int b, e, both = 0;
+    fused_load(j, core);
+    if (part < 0) fused_load(j, 1), both = 1;
+    else xSemaphoreGive(s_half[core]);
     part_range(j->T, part, &b, &e);
     int8_t *tile = s_tile[core];
     for (int t0 = b; t0 < e; t0 += TILE) {
@@ -448,6 +490,7 @@ static void fused_part(void *arg, int part)
         dw_frames(&j->dw, t0, t1, tile);
         for (int pass = 0; pass < 2; pass++) {
             int useB = pass ^ core;
+            if (pass && !both) xSemaphoreTake(s_half[!core], portMAX_DELAY), both = 1;
             const mmrt_s3_c1_t *a = useB ? &j->aB : &j->aA;
             if (!a->groups) continue;
             const int8_t *w = useB ? j->wB : j->wA;
@@ -456,6 +499,7 @@ static void fused_part(void *arg, int part)
                 mmrt_s3_conv1x1_row(j->y + (size_t)t * j->N + col, tile + (size_t)(t - t0) * C, w, a);
         }
     }
+    if (!both) xSemaphoreTake(s_half[!core], portMAX_DELAY);  // a part without frames: the count must be even again
 }
 
 int mmrt_s3_fuse = 1;
@@ -470,13 +514,9 @@ int mmrt_s3_dw_pw(const int8_t *x, int T_in, int C, const int8_t *dw_w, int K, i
         (size_t)gA * gb > W_STAGE_BYTES || K < 3)
         return 0;
     if (mmrt_s3_init()) return 0;  // falls back to the unfused ops
-    int64_t t0 = esp_timer_get_time();
-    mmrt_wload(s_wstage0, pw_w, pw_wfmt, C, 0, gA);
-    mmrt_wload(s_wstage1, pw_w, pw_wfmt, C, gA, G - gA);
-    mmrt_s3_stage_us[0] += esp_timer_get_time() - t0;
     if (bias) pack_bias(bias, N, s_bias_q);
     fused_job_t j = {{x, dw_w, NULL, T_in, C, K, stride, pad, dw_shift, dw_relu, T},
-                     y, N, T, s_wstage0, s_wstage1,
+                     y, N, T, pw_w, pw_wfmt, s_wstage0, s_wstage1,
                      {bias ? s_bias_q : NULL, C / 16 - 1, gA, pw_shift, pw_relu},
                      {bias ? s_bias_q + (size_t)gA * 64 : NULL, C / 16 - 1, G - gA, pw_shift, pw_relu}};
     run_parts(fused_part, &j);
@@ -552,12 +592,11 @@ void mmrt_s3_tail(const int8_t *a, const int8_t *s, const int8_t *r, int T, int 
 // Unpack one 64-byte QACC dump (see pack_bias) into 16 sign-extended int32 lanes.
 static void unpack_qacc(const uint8_t *q, int32_t *out)
 {
-    for (int n = 0; n < 16; n++) {
-        const uint8_t *half = q + (n / 8) * 32;
-        int bit = (n % 8) * 20;
-        uint32_t v = 0;
-        for (int b = 0; b < 20; b++, bit++) v |= (uint32_t)(half[bit / 8] >> (bit % 8) & 1) << b;
-        out[n] = (int32_t)(v << 12) >> 12;
+    const uint32_t *w = (const uint32_t *)q;
+    for (int h = 0; h < 2; h++, w += 8, out += 8) {
+        const uint32_t v[8] = {w[0], w[0] >> 20 | w[1] << 12, w[1] >> 8, w[1] >> 28 | w[2] << 4,
+                               w[2] >> 16 | w[3] << 16, w[3] >> 4, w[3] >> 24 | w[4] << 8, w[4] >> 12};
+        for (int i = 0; i < 8; i++) out[i] = (int32_t)(v[i] << 12) >> 12;
     }
 }
 
