@@ -9,6 +9,7 @@ CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="../partitions.csv"
 # with its usual log the bootloader is a little too big for the place before the partition table
 CONFIG_BOOTLOADER_LOG_LEVEL_WARN=y
 CONFIG_SPIRAM=y
+# The engine waits for the PSRAM more than for anything else. ESP-IDF offers 250 MHz from chip revision 3.0 on, Espressif calls it stable for 3.2
 CONFIG_SPIRAM_SPEED_250M=y
 CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
 CONFIG_COMPILER_OPTIMIZATION_PERF=y

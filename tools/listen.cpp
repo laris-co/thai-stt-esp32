@@ -84,7 +84,7 @@ int main(int c, char **v) {
   if (getenv("MUTE")) sscanf(getenv("MUTE"), "%lf %lf", &shut.first, &shut.second);
   s_single = getenv("SINGLE");
   if (getenv("PATIENCE")) s_patience = atoi(getenv("PATIENCE"));
-  double pace = 0.07, each = 0.03;                           // seconds of computing: for every second of sound, and for every look besides
+  double pace = 0.04, each = 0.03;                           // seconds of computing: for every second of sound, and for every look besides
   if (getenv("PACE")) each = 0, sscanf(getenv("PACE"), "%lf %lf", &pace, &each);
   s_state = READY;
   int bad = 0, texts = 0, taken = 0;

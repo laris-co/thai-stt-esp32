@@ -41,7 +41,7 @@ static std::atomic<const char *> s_problem{""}, s_broken{nullptr};
 static TaskHandle_t s_task = nullptr;                          // the recogniser's
 static std::atomic<bool> s_done{false}, s_dark{false};         // s_out holds the text of a recording, loop() is to go on with it; the screen is off
 static void wake() { xTaskNotifyGive(s_task); }
-static void hurry(bool on) { vTaskPrioritySet(nullptr, on ? 2 : 1); }         // ESPHome's loop has rank 1
+static void hurry(bool on) { vTaskPrioritySet(nullptr, on ? 3 : 1); }         // ESPHome's loop has rank 1, and 2 while it draws new words
 bool screen_off() { return s_dark; }
 #ifdef THAI_STT_LAB
 #include "lab.h"
@@ -119,7 +119,11 @@ void ThaiStt::loop() {
   this->ticked_ = millis();
 #ifdef USE_LVGL
   if (s_root) {
+    const bool words = s_news || s_part;                       // nobody should have to wait for them until the next look is through
+    const UBaseType_t rank = uxTaskPriorityGet(nullptr);
+    if (words) vTaskPrioritySet(nullptr, std::max<UBaseType_t>(rank, 2));
     tick();
+    if (words) vTaskPrioritySet(nullptr, rank);
     const State now = s_state;
     if (s_live || (now == LISTENING && !s_by_voice)) lv_display_trigger_activity(nullptr);       // no screen sleep while somebody speaks
     if (s_rings && now == READY && !s_due && !s_speaks) s_rings = false, this->on_done_.trigger();
