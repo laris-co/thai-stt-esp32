@@ -46,7 +46,7 @@ It listens by itself: just speak. It stops when you stop. What you say within 3 
 sentence clear the screen.
 
 A sentence has ended when nobody has spoken for 0.9 s. With `patience: 0.7s` under `thai_stt:` (P4-EYE: `patience` in [main.cpp](p4-eye/main/main.cpp)) its text
-is there up to 0.2 s sooner. But then about 1 recording of 100 more ends in the middle of a sentence, at `0.6s` 2 of 100, and such a sentence comes as two texts.
+is there up to 0.2 s sooner. But then a sentence with a rest in it comes as two texts a little more often: of 340 recordings from daily use 1 more, at `0.6s` 2 more.
 
 | | ES3C28P | P4-EYE |
 |---|---|---|
