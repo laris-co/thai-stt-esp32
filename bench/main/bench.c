@@ -27,6 +27,9 @@
 #ifndef RUNS
 #define RUNS 7
 #endif
+#ifndef VOLTAGE
+#define VOLTAGE 2                                            // as the finished app has it (S3; see mmrt_s3_voltage)
+#endif
 #define MOST (103 * 1600)                                    // 10.3 s, the longest that a board takes in one go
 #define FREE(what) ((unsigned) (heap_caps_get_free_size(what) / 1024))
 
@@ -76,6 +79,30 @@ static void *two_blocks(size_t n)
 extern uint32_t stt_times[512];
 #endif
 
+#ifdef LENGTHS
+// Not the benchmark: does a recording of any length give the scores that the plain C code gives on a computer? (bench.py lengths)
+static void every_length(void)
+{
+    extern const uint32_t lengths[] asm("_binary_lengths_bin_start");                   // the first and the last number of frames, the features, the checksums
+    const int first = lengths[0], last = lengths[1];
+    const uint32_t *want = lengths + 2 + last * 20;
+    static stt_out_t o;
+    int8_t *q = heap_caps_aligned_alloc(64, last * 80, MALLOC_CAP_SPIRAM);
+    if (!q) { printf("BENCH FAILED: no memory\n"); vTaskDelete(NULL); }
+    memcpy(q, lengths + 2, last * 80);
+    stt_lm("", 0);                                                                      // no search for the text
+    for (int round = 1; round <= LENGTHS; round++) {
+        int wrong = 0;
+        for (int T = first; T <= last; T++) {
+            const int bad = stt_feat(q, T, &o);
+            if (bad || o.crc != want[T - first]) wrong++, printf("LENGTH %d frames: %08x, not %08x%s\n", T, (unsigned) o.crc, (unsigned) want[T - first], bad ? " FAILED" : "");
+            vTaskDelay(1);
+        }
+        printf("LENGTHS round %d: %d of %d wrong\n", round, wrong, last - first + 1);
+    }
+}
+#endif
+
 static void bench(void *unused)
 {
     size_t size = 0, lm_size = 0, clips_size = 0;
@@ -111,6 +138,10 @@ static void bench(void *unused)
         if (!heap_caps_malloc(much < piece ? much : piece / 2, MALLOC_CAP_INTERNAL)) break;
     }
     printf(", then %u KB (largest piece %u KB), %u KB PSRAM, %d clips, %d runs\n", FREE(MALLOC_CAP_INTERNAL), (unsigned) heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) / 1024, FREE(MALLOC_CAP_SPIRAM), n, RUNS);
+    heap_caps_monitor_local_minimum_free_size_start();                                  // from here on: what is taken for a moment at the start does not count
+#ifdef LENGTHS
+    every_length();
+#else
     static stt_out_t o;
     for (int run = -1; run < RUNS; run++) for (int i = 0; i < n; i++) {                 // run -1 warms up: the P4 unpacks its weights then
         memcpy(pcm, (const uint8_t *) clips + c[i].at, c[i].samples * 2);
@@ -136,6 +167,7 @@ static void bench(void *unused)
         printf("\n");
 #endif
     }
+#endif
     printf("BENCH DONE, least free %u KB inside, %u KB PSRAM, stack left %u\n", (unsigned) heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL) / 1024,
            (unsigned) heap_caps_get_minimum_free_size(MALLOC_CAP_SPIRAM) / 1024, (unsigned) uxTaskGetStackHighWaterMark(NULL));
     vTaskDelete(NULL);
@@ -145,9 +177,15 @@ void app_main(void)
 {
 #ifdef CONFIG_IDF_TARGET_ESP32S3
     mmrt_s3_set_buffer_provider(two_blocks, NULL);
+    printf("BENCH core voltage %d steps up\n", mmrt_s3_voltage(VOLTAGE));
     const int prio = 1;
 #else
     const int prio = 2;
+#endif
+#ifdef SOAK
+    void soak_start(void);
+    soak_start();
+    return;
 #endif
     xTaskCreatePinnedToCore(bench, "bench", 12 * 1024, NULL, prio, NULL, 1);            // the core and the rank that it has in the finished app
 }

@@ -154,10 +154,10 @@ void mmrt_repack_nc(int8_t *w_nc, const int8_t *w, int C, int N)
 }
 
 // frames [t0, t1) in tiles of TILE_T: each output's row of weights meets a tile's frames while
-// both are in cache (TILE_T x C: 8 KB at C 256), so the weights (in PSRAM) are read once per tile
+// both are in cache (TILE_T x C: 12 KB at C 256), so the weights (in PSRAM) are read once per tile
 // and the frames (in PSRAM too, once a long clip outgrows internal RAM) once per tile -- rather
 // than every frame once per output (8 s of speech took 30 s that way)
-#define TILE_T 32
+#define TILE_T 48
 static void conv1x1_nc_frames(const int8_t *x, int C, const int8_t *w_nc, const int32_t *bias, int N,
                               int stride, int shift, int relu, int8_t *y, int t0, int t1)
 {
@@ -204,7 +204,7 @@ static void helper(void *unused)
     }
 }
 
-// fn over frames [0, T): half on each core (all on this one if the helper can't start, or T < 2)
+// fn over frames [0, T): half on each core (one after the other on this one if the helper can't start; all at once if T < 2)
 static void split_frames(part_fn fn, void *arg, int T)
 {
     if (!s_go && T >= 2) {
@@ -214,7 +214,8 @@ static void split_frames(part_fn fn, void *arg, int T)
             s_go = NULL;
     }
     if (!s_go || T < 2 || xPortGetCoreID() == 0) {
-        fn(arg, 0, T);
+        if (T > 1) fn(arg, 0, T / 2);
+        fn(arg, T > 1 ? T / 2 : 0, T);
         return;
     }
     s_fn = fn;
@@ -267,10 +268,14 @@ int32_t mmrt_dot_s8(const int8_t *a, const int8_t *b, int n16)
 #include <string.h>
 
 typedef struct {
-    int nk, C, groups, K16, shift, relu, pad_[2];
-    int8_t rnd_a[16], rnd_b[16];   // rnd_a[i] * rnd_b[0] = 2^(shift - 1): the rounding term
+    int nk, C, groups, K16, shift, frames, x_step;
+    uint32_t floor;
+    int32_t round[16];
 } __attribute__((aligned(16))) mmrt_p4_dw_t;
-void mmrt_p4_dw_row(int8_t *y, const int8_t *x, const int8_t *w, const mmrt_p4_dw_t *a);
+void mmrt_p4_dw_odd(int8_t *y, const int8_t *x, const int8_t *w, const mmrt_p4_dw_t *a);
+void mmrt_p4_dw_even(int8_t *y, const int8_t *x, const int8_t *w, const mmrt_p4_dw_t *a);
+#define DW_TAPS 41                                   // the most that they take
+#define FLOOR(relu) ((relu) ? 0 : 0x80808080u)       // the least that comes out, in four lanes
 
 // the rounding term 2^(shift - 1) as a product of two int8s, rnd_a[i] * rnd_b[0] (shift 1..13)
 static void rnd_factors(int8_t rnd_a[16], int8_t rnd_b[16], int shift)
@@ -289,23 +294,33 @@ typedef struct {
     int T_in, C, K, stride, pad, shift, relu;
 } dw_job_t;
 
-static void dw_frames(void *arg, int t0, int t1)
+// frames [t0, t1) into rows from y on: those near the clip's ends one by one, as they have fewer taps, the others together
+static void dw_rows(const dw_job_t *j, int8_t *y, int t0, int t1)
 {
-    const dw_job_t *j = (const dw_job_t *)arg;
     const int C = j->C, K = j->K;
-    mmrt_p4_dw_t a = {0, C, C / 16, K * 16, j->shift, j->relu, {0, 0}, {0}, {0}};
-    rnd_factors(a.rnd_a, a.rnd_b, j->shift);
-    for (int t = t0; t < t1; t++) {
+    mmrt_p4_dw_t a = {0, C, C / 16, K * 16, j->shift, 1, (j->stride - 1) * C, FLOOR(j->relu), {0}};
+    for (int i = 0; i < 16; i++) a.round[i] = j->shift > 0 ? 1 << (j->shift - 1) : 0;
+    for (int t = t0; t < t1; t += a.frames, y += (size_t)a.frames * C) {
         const int start = t * j->stride - j->pad;        // input frame of tap 0
         const int k0 = start < 0 ? -start : 0, k1 = start + K > j->T_in ? j->T_in - start : K;
         a.nk = k1 - k0;
-        int8_t *yt = j->y + (size_t)t * C;
+        a.frames = 1;
         if (a.nk <= 0) {                                 // every tap in the padding
-            memset(yt, out8(0, j->shift, j->relu), (size_t)C);
+            memset(y, out8(0, j->shift, j->relu), (size_t)C);
             continue;
         }
-        mmrt_p4_dw_row(yt, j->x + (size_t)(start + k0) * C, j->w + k0 * 16, &a);
+        if (a.nk == K) {
+            const int whole = (j->T_in - K - start) / j->stride + 1;   // so many more have all their taps
+            a.frames = whole < t1 - t ? whole : t1 - t;
+        }
+        (a.nk & 1 ? mmrt_p4_dw_odd : mmrt_p4_dw_even)(y, j->x + (size_t)(start + k0) * C, j->w + k0 * 16, &a);
     }
+}
+
+static void dw_frames(void *arg, int t0, int t1)
+{
+    const dw_job_t *j = (const dw_job_t *)arg;
+    dw_rows(j, j->y + (size_t)t0 * j->C, t0, t1);
 }
 
 static void dw_p4(const int8_t *x, int T_in, int C, const int8_t *w, int K, int stride, int pad, int shift,
@@ -320,11 +335,11 @@ static int s_dw_p4_ok = -1;
 
 static int dw_p4_check(void)
 {
-    enum { C = 48, T = 24, KMAX = 13 };
+    enum { C = 48, T = 60, KMAX = DW_TAPS };
     static int8_t x[T * C] __attribute__((aligned(16))), w[C * KMAX] __attribute__((aligned(16))),
         y1[T * C] __attribute__((aligned(16))), y2[T * C] __attribute__((aligned(16)));
     uint32_t r = 12345;
-    for (int trial = 0; trial < 60; trial++) {
+    for (int trial = 0; trial < 2 * KMAX; trial++) {
         for (int i = 0; i < T * C; i++) x[i] = (int8_t)((r = r * 1103515245 + 12345) >> 16);
         for (int i = 0; i < C * KMAX; i++) w[i] = (int8_t)((r = r * 1103515245 + 12345) >> 16);
         const int K = 1 + trial % KMAX, stride = 1 + trial % 2, pad = (K - 1) / 2, shift = trial % 14,
@@ -364,7 +379,7 @@ int mmrt_dwconv_p4(const int8_t *x, int T_in, int C, const int8_t *w, int K, int
                    int relu, int8_t *y, int T_out)
 {
     if (s_dw_p4_ok < 0) s_dw_p4_ok = dw_p4_check();
-    if (!s_dw_p4_ok || shift < 0 || shift > 13 || C % 16 || ((uintptr_t)x | (uintptr_t)w | (uintptr_t)y) & 15)
+    if (!s_dw_p4_ok || shift < 0 || shift > 13 || K > DW_TAPS || C % 16 || ((uintptr_t)x | (uintptr_t)w | (uintptr_t)y) & 15)
         return -1;
     dw_p4(x, T_in, C, w, K, stride, pad, shift, relu, y, T_out);
     return 0;
@@ -450,69 +465,54 @@ int mmrt_dwconv2d_p4(const int8_t *x, int H, int W, int C, const int8_t *w, int 
 #endif
 
 #if defined(MMRT_P4) || defined(MMRT_C1)
-// ---- 1x1 convs / matmuls one 16-output group at a time, from the packed [C][16] layout: on the
-// P4 its vector unit (mmrt_p4_c1_group: 16 weights times one input per instruction, into 20-bit
-// accumulator lanes), elsewhere (MMRT_C1: the PC checker) the same arithmetic in C. A bias rides
-// as one more 16-input chunk: constant inputs X_BIAS = {1, 64 x 15} and a block of weights
-// (mmrt_c1_bias_block) that they turn into each lane's bias, exactly.
-
-static const int8_t X_BIAS[16] = {1, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64};
-
-int mmrt_c1_bias_block(int8_t blk[256], const int32_t *bias)
-{
-    memset(blk, 0, 256);
-    for (int i = 0; i < 16; i++) {
-        const int32_t b = bias[i], w0 = ((b % 64) + 64) % 64;   // bias = w0 + 64 * rest
-        int32_t rest = (b - w0) / 64;
-        blk[i] = (int8_t)w0;
-        for (int k = 1; k < 16 && rest; k++) {
-            const int32_t d = rest > 127 ? 127 : (rest < -127 ? -127 : rest);
-            blk[k * 16 + i] = (int8_t)d;
-            rest -= d;
-        }
-        if (rest) return -1;                                     // |bias| over 64 * 15 * 127
-    }
-    return 0;
-}
+// ---- 1x1 convs / matmuls one 16-output group at a time, from the packed [C][16] layout: on the P4 its vector unit (mmrt_p4_c1_group:
+// 16 weights times one input per instruction, into accumulator lanes of 32 bits), elsewhere (MMRT_C1: the PC checker) the same
+// arithmetic in C. `bias`: 16 for every group, with the rounding 2^(shift - 1) already in them.
 
 #ifdef MMRT_P4
 typedef struct {
-    int T, C, y_stride, shift, relu, x_skip;
-    const int8_t *bias;
-    int pad_;
-    int8_t rnd_a[16], rnd_b[16], x_bias[16];
-} __attribute__((aligned(16))) mmrt_p4_c1_t;
+    int T, chunks, y_stride, shift;
+    uint32_t floor;
+    int x_skip;
+    const int32_t *bias;
+} mmrt_p4_c1_t;
 void mmrt_p4_c1_group(int8_t *y, const int8_t *x, const int8_t *w, const mmrt_p4_c1_t *a);
+void mmrt_p4_c1_two(int8_t *y, const int8_t *x, const int8_t *w, const mmrt_p4_c1_t *a);
 #endif
 
-// one group over T frames: y[t][i] (rows y_stride apart) from x rows C + x_skip apart
-static void c1_group(int8_t *y, const int8_t *x, const int8_t *w, const int8_t *bias_blk, int T, int C,
-                     int x_skip, int y_stride, int shift, int relu)
+void mmrt_c1_two(int8_t *to, const int8_t *rows)
+{
+    for (int c = 0; c < 256; c++) memcpy(to + (c & 1 ? MMRT_C1_APART : 0) + c / 2 * 16, rows + c * 16, 16);
+}
+
+// one group over T frames: y[t][i] (rows y_stride apart) from x rows C + x_skip apart. two: the weights in two streams
+static void c1_group(int8_t *y, const int8_t *x, const int8_t *w, const int32_t *bias, int T, int C,
+                     int x_skip, int y_stride, int shift, int relu, int two)
 {
 #ifdef MMRT_P4
-    mmrt_p4_c1_t a = {T, C, y_stride, shift, relu, x_skip, bias_blk, 0, {0}, {0}, {0}};
-    rnd_factors(a.rnd_a, a.rnd_b, shift);
-    memcpy(a.x_bias, X_BIAS, 16);
-    mmrt_p4_c1_group(y, x, w, &a);
+    const mmrt_p4_c1_t a = {T, C / 16, y_stride, shift, FLOOR(relu), x_skip, bias};
+    (two ? mmrt_p4_c1_two : mmrt_p4_c1_group)(y, x, w, &a);
 #else
     for (int t = 0; t < T; t++, x += C + x_skip, y += y_stride)
         for (int i = 0; i < 16; i++) {
-            int32_t acc = 0;
-            for (int c = 0; c < C; c++) acc += x[c] * w[c * 16 + i];
-            if (bias_blk)
-                for (int k = 0; k < 16; k++) acc += X_BIAS[k] * bias_blk[k * 16 + i];
-            y[i] = out8(acc, shift, relu);
+            int32_t acc = bias[i];
+            if (two) for (int c = 0; c < C; c++) acc += x[c] * w[(c & 1 ? MMRT_C1_APART : 0) + c / 2 * 16 + i];
+            else for (int c = 0; c < C; c++) acc += x[c] * w[c * 16 + i];
+            y[i] = out8(acc >> shift, 0, relu);
         }
 #endif
 }
 
 void mmrt_c1_matmul_group(const int8_t *x, int T, int C, const int8_t *w, int shift, int relu, int8_t *y, int y_stride)
 {
-    c1_group(y, x, w, NULL, T, C, 0, y_stride, shift, relu);
+    int32_t round[16] __attribute__((aligned(16)));
+    for (int i = 0; i < 16; i++) round[i] = shift > 0 ? 1 << (shift - 1) : 0;
+    c1_group(y, x, w, round, T, C, 0, y_stride, shift, relu, 0);
 }
 
 typedef struct {
-    const int8_t *x, *w, *bias_blks;
+    const int8_t *x, *w;
+    const int32_t *bias;
     int8_t *y;
     int C, N, stride, shift, relu;
 } c1_conv_t;
@@ -526,15 +526,15 @@ static void c1_frames(void *arg, int t0, int t1)
         const int n = tb + TILE_T < t1 ? TILE_T : t1 - tb;
         for (int g = 0; g < j->N / 16; g++)
             c1_group(j->y + (size_t)tb * j->N + g * 16, j->x + (size_t)tb * j->stride * j->C,
-                     j->w + (size_t)g * j->C * 16, j->bias_blks ? j->bias_blks + g * 256 : NULL, n, j->C,
-                     (j->stride - 1) * j->C, j->N, j->shift, j->relu);
+                     j->w + g * MMRT_C1_GROUP(j->C), j->bias + g * 16, n, j->C,
+                     (j->stride - 1) * j->C, j->N, j->shift, j->relu, MMRT_C1_TWO(j->C));
     }
 }
 
-void mmrt_conv1x1_c1(const int8_t *x, int C, const int8_t *w, const int8_t *bias_blks, int N, int stride,
+void mmrt_conv1x1_c1(const int8_t *x, int C, const int8_t *w, const int32_t *bias, int N, int stride,
                      int shift, int relu, int8_t *y, int T_out)
 {
-    c1_conv_t j = {x, w, bias_blks, y, C, N, stride, shift, relu};
+    c1_conv_t j = {x, w, bias, y, C, N, stride, shift, relu};
 #ifdef MMRT_P4
     split_frames(c1_frames, &j, T_out);
 #else
@@ -633,33 +633,31 @@ void mmrt_tail_c1(const int8_t *a, const int8_t *s, const int8_t *r, int T, int 
 #endif
 
 #ifdef MMRT_P4
-// the group kernel against the same arithmetic in C, once: biases, strides, every shift
+// the group kernels against the same arithmetic in C, once: 1 chunk of inputs and more, strides, every shift, and sums far over 20 bits
 static int s_c1_ok = -1;
 
 int mmrt_p4_matmul_ok(void)
 {
     if (s_c1_ok >= 0) return s_c1_ok;
-    enum { T = 5, C = 64, STRIDE = 2 };
-    static int8_t x[T * STRIDE * C] __attribute__((aligned(16))), w[C * 16] __attribute__((aligned(16))),
-        blk[256] __attribute__((aligned(16))), y[T * 32] __attribute__((aligned(16)));
+    enum { T = 5, STRIDE = 2, CMAX = 256 };
+    static int8_t x[T * STRIDE * CMAX] __attribute__((aligned(16))), w[CMAX * 16] __attribute__((aligned(16))), y[T * 32] __attribute__((aligned(16))),
+        w2[MMRT_C1_APART + 128 * 16] __attribute__((aligned(16)));
+    static int32_t bias[16] __attribute__((aligned(16)));
     uint32_t r = 4242;
-    for (int trial = 0; trial < 28; trial++) {
-        const int range = trial < 14 ? 16 : 45, shift = trial % 14, relu = trial & 1, with_bias = trial % 3 != 0,
-                  stride = 1 + (trial & 2) / 2;   // |sum| < 64 * 45 * 45 + 2^16 < 2^19
-        int32_t bias[16];
-        for (int i = 0; i < T * STRIDE * C; i++) x[i] = (int8_t)((int)((r = r * 1103515245 + 12345) >> 16) % range);
-        for (int i = 0; i < C * 16; i++) w[i] = (int8_t)((int)((r = r * 1103515245 + 12345) >> 16) % range);
-        for (int i = 0; i < 16; i++) bias[i] = (int32_t)((r = r * 1103515245 + 12345) >> 15) % 65536 - 32768;
-        if (mmrt_c1_bias_block(blk, bias)) return s_c1_ok = 0;
-        c1_group(y, x, w, with_bias ? blk : NULL, T, C, (stride - 1) * C, 32, shift, relu);
+    for (int trial = 0; trial < 42; trial++) {
+        const int C = trial % 3 == 2 ? CMAX : 16 << trial % 3 * 2, shift = trial % 14, relu = trial & 1, stride = 1 + (trial & 2) / 2;
+        for (int i = 0; i < T * STRIDE * C; i++) x[i] = trial > 38 ? -128 : (int8_t)((r = r * 1103515245 + 12345) >> 16);
+        for (int i = 0; i < C * 16; i++) w[i] = trial > 38 ? 127 : (int8_t)((r = r * 1103515245 + 12345) >> 16) >> trial % 4;
+        for (int i = 0; i < 16; i++) bias[i] = (int32_t)((r = r * 1103515245 + 12345) >> 14) - 131072;
+        if (MMRT_C1_TWO(C)) mmrt_c1_two(w2, w);
+        c1_group(y, x, MMRT_C1_TWO(C) ? w2 : w, bias, T, C, (stride - 1) * C, 32, shift, relu, MMRT_C1_TWO(C));
         for (int t = 0; t < T; t++)
             for (int i = 0; i < 16; i++) {
-                int32_t acc = with_bias ? bias[i] : 0;
+                int32_t acc = bias[i];
                 for (int c = 0; c < C; c++) acc += x[t * stride * C + c] * w[c * 16 + i];
-                const int8_t want = out8(acc, shift, relu);
+                const int8_t want = out8(acc >> shift, 0, relu);
                 if (y[t * 32 + i] != want) {
-                    printf("mmrt: the P4 1x1 kernel differs (shift %d, bias %d, stride %d: %d, not %d): not used\n",
-                           shift, with_bias, stride, y[t * 32 + i], want);
+                    printf("mmrt: the P4 1x1 kernel differs (%d inputs, shift %d, stride %d: %d, not %d): not used\n", C, shift, stride, y[t * 32 + i], want);
                     return s_c1_ok = 0;
                 }
             }
@@ -717,19 +715,19 @@ static void mean_frames(void *arg, int t0, int t1)
     for (int c = 0; c < j->C; c += 16) mmrt_p4_colsum16(s + c, j->x + (size_t)t0 * j->C + c, t1 - t0, j->C);
 }
 
+static void mean_of(int32_t sums[2][MEAN_C], int T, int C, int e_in, int e_out, int8_t *y)
+{
+    const mmrt_mean_t m = mmrt_mean_of(T, e_in - e_out);
+    for (int c = 0; c < C; c++) y[c] = mmrt_mean8(sums[0][c] + sums[1][c], &m);
+}
+
 static void mean_p4(const int8_t *x, int T, int C, int e_in, int e_out, int8_t *y)
 {
     static int32_t sums[2][MEAN_C] __attribute__((aligned(16)));
     mean_job_t j = {x, C, sums};
-    memset(sums[1], 0, sizeof(sums[1]));                 // (stays so where one core does it all)
+    memset(sums, 0, sizeof(sums));
     split_frames(mean_frames, &j, T);
-    const int k = e_in - e_out;                          // value = sum * 2^k / T, rounded half up (as mmrt_mean_ref)
-    const int64_t den = k >= 0 ? T : (int64_t)T << -k;
-    for (int c = 0; c < C; c++) {
-        const int64_t sum = sums[0][c] + sums[1][c], a = 2 * (k >= 0 ? sum << k : sum) + den, b = 2 * den;
-        const int64_t v = a >= 0 ? a / b : -((-a + b - 1) / b);
-        y[c] = v > 127 ? 127 : (v < -128 ? -128 : (int8_t)v);
-    }
+    mean_of(sums, T, C, e_in, e_out, y);
 }
 
 static int mean_p4_ok(void)
@@ -758,4 +756,114 @@ int mmrt_mean_p4(const int8_t *x, int T, int C, int e_in, int e_out, int8_t *y)
     mean_p4(x, T, C, e_in, e_out, y);
     return 0;
 }
+#endif
+
+#ifdef MMRT_P4
+// ---- layers in one pass, TILE_T frames at a time (as mmrt_s3.c does it): what one layer hands to the next stays in fast memory
+#include "esp_heap_caps.h"
+#include "rom/cache.h"
+#include "soc/cache_reg.h"
+#include "soc/soc.h"
+
+#define TILE_C 256
+static int8_t *s_tile[2];                                // one for each core
+static int32_t s_sums[2][MEAN_C] __attribute__((aligned(16)));
+
+typedef struct {
+    dw_job_t dw;                                         // K 0: no depthwise layer before, the 1x1 reads dw.x itself (a block's shortcut)
+    const int8_t *w;                                     // the 1x1: [N/16][C][16], and for every output its bias with the rounding in it
+    const int32_t *bias;
+    int N, shift, relu;
+    int8_t *y;
+    const int8_t *end_a, *end_s;                         // not NULL: the end of a block in the same go, y = relu(a * s + what the 1x1 gives)
+    mmrt_p4_tail_t end;
+    int sums;                                            // add up every output channel for the mean that follows
+    int gap_x, gap_y;                                    // frames: the first half lies so much further up, the second half further down
+    int back;                                            // the tiles from the middle to both ends, else from the ends to the middle
+} pass_t;
+
+// One layer goes one way, the next one the other way: it begins with what the one before wrote last, and that is still in the cache.
+static int s_back;
+
+// The first-level cache fetches the next group's weights by itself, while the cores are busy with this one. One order serves both cores when they are at the
+// same group. It takes one at a time: whoever finds it busy goes on without.
+static DRAM_ATTR uint32_t s_ordering;
+static DRAM_ATTR volatile uint32_t s_ordered;
+static inline int cache_is_free(void) { return REG_READ(CACHE_L1_DCACHE_PRELOAD_CTRL_REG) & CACHE_L1_DCACHE_PRELOAD_DONE; }
+static inline void ahead(const int8_t *w, size_t n)
+{
+    if (s_ordered == (uint32_t)w || !cache_is_free() || __atomic_exchange_n(&s_ordering, 1, __ATOMIC_ACQUIRE)) return;
+    if (cache_is_free()) {                               // still: the other core did not come first
+        Cache_Start_L1_DCache_Preload((uint32_t)w & ~63u, (n + 63) & ~63u, 0);
+        s_ordered = (uint32_t)w;
+    }
+    __atomic_store_n(&s_ordering, 0, __ATOMIC_RELEASE);
+}
+
+static void pass_frames(void *arg, int t0, int t1)
+{
+    const pass_t *j = (const pass_t *)arg;
+    const int core = t0 > 0, side = core ? 1 : -1, C = j->dw.C, N = j->N, dw = j->dw.K > 0, x_skip = dw ? 0 : (j->dw.stride - 1) * C;
+    const int tiles = (t1 - t0 + TILE_T - 1) / TILE_T, down = j->back != core;
+    const size_t gb = MMRT_C1_GROUP(C);
+    int8_t *tile = s_tile[core];
+    dw_job_t d = j->dw;
+    d.x += side * j->gap_x * C;
+    for (int i = 0; i < tiles; i++) {                    // all of the same size: a last one of a few frames would fetch all the weights for them
+        const int k = down ? tiles - 1 - i : i, tb = t0 + (t1 - t0) * k / tiles, n = t0 + (t1 - t0) * (k + 1) / tiles - tb;
+        if (n > 1) ahead(j->w, gb);
+        if (dw) dw_rows(&d, tile, tb, tb + n);
+        const int8_t *in = dw ? tile : d.x + (size_t)tb * d.stride * C;
+        int8_t *y = j->y + (tb + side * j->gap_y) * N, *out = j->end_a ? tile : y;
+        for (int g = 0; g < N / 16; g++) {
+            if (g + 1 < N / 16) ahead(j->w + (g + 1) * gb, gb);
+            c1_group(out + g * 16, in, j->w + g * gb, j->bias + g * 16, n, C, x_skip, N, j->shift, j->relu, MMRT_C1_TWO(C));
+        }
+        if (j->end_a)
+            for (int t = 0; t < n; t++)
+                mmrt_p4_tail_row(y + (size_t)t * N, j->end_a + (size_t)(tb + t) * N, j->end_s, tile + (size_t)t * N, &j->end);
+        if (j->sums)
+            for (int c = 0; c < N; c += 16) mmrt_p4_colsum16(s_sums[core] + c, y + c, n, N);
+    }
+}
+
+static int pass_fits(const void *x, const void *y, const void *w, int C, int shift)
+{
+    if (C > TILE_C || C % 16 || shift < 0 || shift > 13 || ((uintptr_t)x | (uintptr_t)y | (uintptr_t)w) & 15) return 0;
+    for (int i = 0; i < 2; i++)
+        if (!s_tile[i] && !(s_tile[i] = (int8_t *)heap_caps_aligned_alloc(64, TILE_T * TILE_C, MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA))) return 0;
+    if (s_dw_p4_ok < 0) s_dw_p4_ok = dw_p4_check();
+    return s_dw_p4_ok && mmrt_p4_matmul_ok() && tail_p4_ok() && mean_p4_ok();
+}
+
+int mmrt_p4_dw_pw(const int8_t *x, int gap_x, int T_in, int C, const int8_t *dw_w, int K, int stride, int pad, int dw_shift, int dw_relu,
+                  const int8_t *w, const int32_t *bias, int N, int shift, int relu, int8_t *y, int gap_y, int T, int sums)
+{
+    if (!pass_fits(x, y, w, C, shift) || N % 16 || (uintptr_t)dw_w & 15 || K > DW_TAPS || dw_shift < 0 || dw_shift > 13 || (sums && N > MEAN_C)) return 0;
+    if (gap_x) {                                         // each half's first frames beyond the gap, to its own side of it
+        const int h = T / 2, left = h < pad ? h : pad, right = T - h < pad ? T - h : pad;
+        int8_t *at = (int8_t *)x + (size_t)h * C;
+        memcpy(at - gap_x * C, at + gap_x * C, (size_t)right * C);
+        memcpy(at + (gap_x - left) * C, at - (gap_x + left) * C, (size_t)left * C);
+    }
+    pass_t j = {.dw = {x, dw_w, NULL, T_in, C, K, stride, pad, dw_shift, dw_relu}, .w = w, .bias = bias, .N = N, .shift = shift, .relu = relu, .y = y,
+                .sums = sums, .gap_x = gap_x, .gap_y = gap_y, .back = s_back = gap_x ? 1 : gap_y ? 0 : !s_back};
+    if (sums) memset(s_sums, 0, sizeof(s_sums));
+    split_frames(pass_frames, &j, T);
+    return 1;
+}
+
+int mmrt_p4_pw_tail(const int8_t *x, int C, int stride, const int8_t *w, const int32_t *bias, int N, int shift, int relu,
+                    const int8_t *a, const int8_t *s, int end_shift, int T, int8_t *y)
+{
+    if (!pass_fits(x, y, w, C, shift) || N % 16 || N > TILE_C || end_shift < 1 || end_shift > 13 || ((uintptr_t)a | (uintptr_t)s) & 15) return 0;
+    pass_t j = {.dw = {.x = x, .C = C, .stride = stride}, .w = w, .bias = bias, .N = N, .shift = shift, .relu = relu, .y = y,
+                .end_a = a, .end_s = s, .end = {.groups = N / 16, .shift = end_shift, .relu = 1}, .back = s_back = !s_back};
+    rnd_factors(j.end.rnd_a, j.end.rnd_b, end_shift);
+    memset(j.end.ones, 1, 16);
+    split_frames(pass_frames, &j, T);
+    return 1;
+}
+
+void mmrt_p4_mean_of_sums(int T, int C, int e_in, int e_out, int8_t *y) { mean_of(s_sums, T, C, e_in, e_out, y); }
 #endif

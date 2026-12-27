@@ -6,6 +6,7 @@
 // frame while they're in cache, and zero inputs (after a ReLU, most of them) skipped.
 #pragma once
 
+#include <stddef.h>
 #include <stdint.h>
 
 #ifdef __cplusplus
@@ -53,16 +54,30 @@ int mmrt_mean_p4(const int8_t *x, int T, int C, int e_in, int e_out, int8_t *y);
 int mmrt_dot_p4_check(void);
 // 1 if the P4's 1x1 group kernel matches the same arithmetic in C (checked once, before use)
 int mmrt_p4_matmul_ok(void);
+
+// A depthwise layer and the 1x1 after it in one pass, some frames at a time, so that what goes from one to the other never leaves fast
+// memory. w and bias as mmrt_conv1x1_c1 wants them. sums: adds up every output channel, for mmrt_p4_mean_of_sums. y may be x: then
+// one of the two lies with a gap of `pad` frames or more to either side of the middle (mmrt.c, "layers that write over their own
+// input"). 1, or 0 if it can't take this call -- then the layers one by one.
+int mmrt_p4_dw_pw(const int8_t *x, int gap_x, int T_in, int C, const int8_t *dw_w, int K, int stride, int pad, int dw_shift, int dw_relu,
+                  const int8_t *w, const int32_t *bias, int N, int shift, int relu, int8_t *y, int gap_y, int T, int sums);
+void mmrt_p4_mean_of_sums(int T, int C, int e_in, int e_out, int8_t *y);
+// A block's shortcut and its end in one pass: y = relu(sat8(a * s >> end_shift) + the 1x1 of x)
+int mmrt_p4_pw_tail(const int8_t *x, int C, int stride, const int8_t *w, const int32_t *bias, int N, int shift, int relu,
+                    const int8_t *a, const int8_t *s, int end_shift, int T, int8_t *y);
 #endif
 
 #if defined(MMRT_P4) || defined(MMRT_C1)
-// 1x1 convs / matmuls a 16-output group at a time from the packed [C][16] layout (the P4's
-// vector unit; MMRT_C1 on the PC: the same arithmetic in C). x, w, y 16-byte aligned, C a
-// multiple of 16, 0 <= shift <= 13, and every sum under 2^19 (20-bit accumulator lanes).
-// A bias goes in as a block of 16 x 16 weights per group (mmrt_c1_bias_block: -1 if a bias is
-// too large for it, |bias| over ~122,000).
-int mmrt_c1_bias_block(int8_t blk[256], const int32_t *bias16);
-void mmrt_conv1x1_c1(const int8_t *x, int C, const int8_t *w, const int8_t *bias_blks, int N, int stride,
+// 1x1 convs / matmuls a 16-output group at a time from the packed [C][16] layout (the P4's vector unit; MMRT_C1 on the PC: the same
+// arithmetic in C). x, w, y and bias 16-byte aligned, C a multiple of 16, 0 <= shift <= 13. bias: N int32 with the rounding
+// 2^(shift - 1) already added.
+// How the group kernels want the weights of a group of 16 outputs. With 256 inputs, as nearly every layer has them: in two streams, the rows of the even
+// inputs, and from MMRT_C1_APART on those of the odd ones (see mmrt_p4_c1_two for why). Else: row after row, [C][16].
+#define MMRT_C1_APART (128 * 16 + 128)
+#define MMRT_C1_TWO(C) ((C) == 256)
+#define MMRT_C1_GROUP(C) (MMRT_C1_TWO(C) ? MMRT_C1_APART + 128 * 16 : (size_t)(C) * 16)
+void mmrt_c1_two(int8_t *to, const int8_t *rows);   // the 256 rows of a group into two streams
+void mmrt_conv1x1_c1(const int8_t *x, int C, const int8_t *w, const int32_t *bias, int N, int stride,
                      int shift, int relu, int8_t *y, int T_out);
 void mmrt_c1_matmul_group(const int8_t *x, int T, int C, const int8_t *w, int shift, int relu, int8_t *y, int y_stride);
 

@@ -72,7 +72,9 @@ static void *two_blocks(size_t n) {
   return (void *) (weights = p);
 }
 
+static int s_steps = 0;                                         // that the core's voltage was raised by
 void ThaiStt::setup() {
+  s_steps = mmrt_s3_voltage(THAI_STT_VOLTAGE_STEPS);
   mmrt_s3_set_buffer_provider(two_blocks, nullptr);
   // everything big is taken now, while PSRAM is in one piece, and kept: later there may be enough of it but no hole of 6 MB
   s_pcm = (int16_t *) heap_caps_malloc(MOST * 2, MALLOC_CAP_SPIRAM);
@@ -97,7 +99,8 @@ void ThaiStt::setup() {
 }
 
 void ThaiStt::dump_config() {
-  ESP_LOGCONFIG(TAG, "Thai speech to text:\n  Model: %s\n  Free: %u KB inside, %u KB PSRAM", this->url_.empty() ? "in the flash" : this->url_.c_str(), inside(), outside());
+  ESP_LOGCONFIG(TAG, "Thai speech to text:\n  Model: %s\n  Free: %u KB inside, %u KB PSRAM\n  Core voltage: %d steps over ESP-IDF's",
+                this->url_.empty() ? "in the flash" : this->url_.c_str(), inside(), outside(), s_steps);
 }
 
 void ThaiStt::loop() {

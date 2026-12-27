@@ -94,11 +94,14 @@ typedef struct {
     const uint8_t *blob;
     int *T;                   // frames per tensor for the planned input length
     int8_t **buf;             // activation buffers (NULL when not live)
+    int8_t **at;              // where frame 0 of each tensor lies in its buffer,
+    uint8_t *room;            // with so many free frames before the first and behind the last one
+    uint8_t *gap;             // > 0: the first half of the frames lies so many places before, the second half so many behind their own
     const int8_t **wcache;    // per op: faster copy of its weights (e.g. PSRAM), or NULL
     size_t wcache_bytes;
     int8_t **wrows;           // per 1x1 op: its weights as rows (MMRT_ROWDOT: made on first use, kept)
     size_t wrows_bytes;
-    int8_t **wdec, **wbias;   // per 1x1 op (MMRT_C1): int4 weights decoded, bias as weight blocks (kept)
+    int8_t **wdec;            // per 1x1 op (MMRT_C1): int4 weights decoded, and behind them the bias with the rounding in it (kept)
     size_t wdec_bytes;
 } mmrt_model_t;
 
@@ -133,7 +136,7 @@ size_t mmrt_cache_weights(mmrt_model_t *m, size_t budget, mmrt_alloc_fn alloc, m
 // 1 = use the portable reference ops even where an optimized kernel exists (A/B checks).
 extern int mmrt_use_ref;
 
-// Per-op hook, called after each op (NULL = none): lets a test compare every tensor.
+// Per-op hook, called after each op (NULL = none): lets a test compare every tensor. out is NULL where the frames lie with a gap.
 typedef void (*mmrt_trace_fn)(int op_index, const mmrt_op_t *op, const int8_t *out, int T, int C);
 extern mmrt_trace_fn mmrt_trace;
 
