@@ -248,13 +248,17 @@ static void check(const int16_t *pcm, int n, int T)
 {
     float *f = far_get(sizeof(float) * T * MEL), *s = heap_caps_malloc(sizeof(float) * stt_scratch_floats(), MALLOC_CAP_INTERNAL);
     if (!f || !s) abort();
-    stt_features(pcm, n, f, s);
+    stt_sums_t all = {0};
+    stt_frames(pcm, n, T, f, s, &all);
     stt_checked++;
     if (memcmp(f, E.f, sizeof(float) * T * MEL)) {
         int a = 0, b = T * MEL - 1;
         while (f[a] == E.f[a]) a++;
         while (f[b] == E.f[b]) b--;
         printf("STT_CHECK: features of frames %d to %d (of %d) are not what one go gives: %g, not %g\n", a / MEL, b / MEL, T, E.f[a], f[a]);
+        stt_unlike++;
+    } else if (memcmp(all.sum, E.s.sum, sizeof(all.sum)) || memcmp(all.sumsq, E.s.sumsq, sizeof(all.sumsq))) {
+        printf("STT_CHECK: the sums over %d frames are not what one go gives\n", T);
         stt_unlike++;
     }
     put(f), heap_caps_free(s);
@@ -267,19 +271,16 @@ int stt_mel(const int16_t *pcm, int n, int8_t **q, float *ms)
 {
     int T = stt_num_frames(n);
     int64_t t = esp_timer_get_time();
-    int16_t *w = frames(pcm, n, T) ? NULL : far_get(2 * T * MEL);
     *q = NULL;
-    if (w) {
-        stt_normalize(E.f, &E.s);
-        stt_fill_quant(E.f, T, w, T, M.tensors[M.hdr->input].exp);
-        for (int i = 0; i < T * MEL; i++) E.q[i] = w[i] > 127 ? 127 : w[i] < -128 ? -128 : w[i];
+    if (!frames(pcm, n, T)) {
+        stt_quantize(E.f, &E.s, M.tensors[M.hdr->input].exp, E.q);
         *q = E.q, E.q = NULL;
         *ms = (esp_timer_get_time() - t) / 1000.0f;
         check(pcm, n, T);
     } else {
         T = -2;
     }
-    put(w), drop(), stt_begin();
+    drop(), stt_begin();
     return T;
 }
 
@@ -288,23 +289,12 @@ int stt_so_far(const int16_t *pcm, int n, stt_out_t *o, int (*enough)(void))
     const int T = stt_final_frames(n);
     const int64_t t = esp_timer_get_time();
     if (T < 16 || frames(pcm, n, T)) return -2;
-    int8_t *q = far_get(T * MEL);                       // first: it stays while the network runs, and leaves no gap behind that is too narrow for two layers
-    float *f = far_get(sizeof(float) * T * MEL);        // a copy: the recording goes on with the features as they are
-    int16_t *w = far_get(2 * T * MEL);
-    int e = -2;
-    if (f && w && q) {
-        stt_sums_t s = E.s;
-        memcpy(f, E.f, sizeof(float) * T * MEL);
-        stt_normalize(f, &s);
-        stt_fill_quant(f, T, w, T, M.tensors[M.hdr->input].exp);
-        for (int i = 0; i < T * MEL; i++) q[i] = w[i] > 127 ? 127 : w[i] < -128 ? -128 : w[i];
-        o->mel_ms = (esp_timer_get_time() - t) / 1000.0f;
-        put(w), put(f), w = NULL, f = NULL;
-        over = enough, e = stt_feat(q, T, o), over = NULL;
-        if (enough && enough()) e = -4;                 // the search may have been cut short
-    }
-    put(w), put(f), put(q);
-    return e;
+    stt_quantize(E.f, &E.s, M.tensors[M.hdr->input].exp, E.q);        // it goes on with E.f and E.s as they are, and E.q is free until it ends
+    o->mel_ms = (esp_timer_get_time() - t) / 1000.0f;
+    over = enough;
+    const int e = stt_feat(E.q, T, o);
+    over = NULL;
+    return enough && enough() ? -4 : e;                 // the search may have been cut short
 }
 
 int stt_pcm(const int16_t *pcm, int n, stt_out_t *o)

@@ -63,13 +63,6 @@ static void fft(float *re, float *im, int n, const float *tw_re, const float *tw
 }
 #endif
 
-void stt_features(const int16_t *pcm, int n, float *out, float *scratch)
-{
-    stt_sums_t s = {0};
-    stt_frames(pcm, n, stt_num_frames(n), out, scratch, &s);
-    stt_normalize(out, &s);
-}
-
 void stt_frames(const int16_t *pcm, int n, int to, float *out, float *scratch, stt_sums_t *sums)
 {
     // 512-point real FFT as a 256-point complex FFT: z[k] = x[2k] + i x[2k+1], then split
@@ -143,38 +136,33 @@ void stt_frames(const int16_t *pcm, int n, int to, float *out, float *scratch, s
     if (to > sums->t) sums->t = to;
 }
 
-void stt_normalize(float *out, const stt_sums_t *sums)
+void stt_quantize(const float *feats, const stt_sums_t *sums, int exponent, int8_t *q)
 {
     const int T = sums->t;
     const double *sum = sums->sum, *sumsq = sums->sumsq;
-    // Per-feature normalization over time, unbiased std + 1e-5 (one row-wise pass).
-    float mean[MEL_N], std[MEL_N];
+    const float scale = ldexpf(1.0f, -exponent);
+    // Per-feature normalization over time, unbiased std + 1e-5.
+    float mean[MEL_N], std[MEL_N], k[MEL_N];
     for (int m = 0; m < MEL_N; m++) {
         double mu = sum[m] / T, var = (sumsq[m] - sum[m] * mu) / (T > 1 ? T - 1 : 1);
         mean[m] = (float)mu;
         std[m] = (float)sqrt(var > 0 ? var : 0) + 1e-5f;
+        k[m] = 2048 * scale / std[m];
     }
-    for (int t = 0; t < T; t++) {
-        float *o = out + (size_t)t * MEL_N;
-        for (int m = 0; m < MEL_N; m++) o[m] = (o[m] - mean[m]) / std[m];
-    }
-}
-
-void stt_fill_quant(const float *feats, int T, int16_t *dst, int W, int exponent)
-{
-    const float scale = ldexpf(1.0f, -exponent);
-    const int unit = W == T ? T : T + STT_FILL_GAP;
-    for (int t = 0; t < W; t++) {
-        int u = t % unit;
-        int16_t *d = dst + (size_t)t * MEL_N;
-        if (u >= T) {
-            memset(d, 0, MEL_N * sizeof(int16_t));
-            continue;
-        }
-        const float *f = feats + (size_t)u * MEL_N;
+    // The byte is floorf((f - mean) / std * scale + 0.5f). But a division is slow, on the S3 a call into the ROM: so a multiplication, in 1/2048 steps.
+    // Where a byte holds the result, the roundings of both ways (three times 2^-24 of it, twice 2^-17) come to less than 1/20000, whatever std is. So
+    // they differ only right beside a border between two bytes: what lies within 1/2048 of one, and what fits no byte, gets the division after all.
+    for (int t = 0; t < T; t++, feats += MEL_N, q += MEL_N) {
+        uint8_t again[MEL_N], *a = again;
         for (int m = 0; m < MEL_N; m++) {
-            float q = floorf(f[m] * scale + 0.5f);
-            d[m] = q > 32767.0f ? 32767 : (q < -32768.0f ? -32768 : (int16_t)q);
+            const int b = (int)((feats[m] - mean[m]) * k[m] + 1026.0f), c = b >> 11;  // 1024: rounds. 2: beside a border the low 11 bits are 0 to 3
+            q[m] = c;                                                                 // (no overflow: nothing lies sqrt(T) deviations from its mean)
+            if (!(b & 0x7FC) || (unsigned)(c + 128) > 255) *a++ = m;
+        }
+        while (a > again) {
+            const int m = *--a;
+            const float v = floorf((feats[m] - mean[m]) / std[m] * scale + 0.5f);
+            q[m] = v > 127 ? 127 : v < -128 ? -128 : (int)v;
         }
     }
 }
