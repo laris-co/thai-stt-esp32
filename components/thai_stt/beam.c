@@ -1,4 +1,4 @@
-#pragma GCC optimize("O2")     // ESPHome builds for size
+#pragma GCC optimize("O2,fp-contract=off")     // ESPHome builds for size. And the chips can do a * b + c in one step, with another last bit than a PC
 #include "beam.h"
 
 #include <math.h>
@@ -26,36 +26,72 @@ int lm_open(lm_t *m, const void *file, size_t size)
     return 0;
 }
 
+// Every look into the table waits for flash or PSRAM. But what it says about the last n pieces of a text is the same for all that may follow: the
+// text keeps it, a byte for every n.
+enum { NOT_THERE = 64, ASK = 255 };                               // less than 64: what it costs to go on with n - 1 pieces
+static inline uint8_t back_off(uint32_t e) { return e ? e & 63 : NOT_THERE; }
+
+// The entry of `piece` after the last n pieces, 0: never seen. Adds to the cost. known: the byte of these n pieces, longer: that of the n + 1 which
+// end with `piece`.
+static uint32_t after(const lm_t *m, uint64_t context, int n, int piece, uint8_t *known, uint8_t *longer, int *cost)
+{
+    const uint64_t c = context & ((1ull << 10 * n) - 1);
+    uint32_t f = 0;
+    if (n && *known == ASK) *known = back_off(find(m, c, n));
+    if (!n || *known != NOT_THERE) f = find(m, c << 10 | piece, n + 1), *longer = back_off(f);      // nothing can follow a context that is not there
+    *cost += f ? (int)(f >> 6 & 127) : n ? *known & 63 : 127;
+    return f;
+}
+
 float lm_score(const lm_t *m, uint64_t context, int length, int piece)
 {
-    int cost = 0;
-    if (length > m->order - 1) length = m->order - 1;
-    for (int n = length; n; n--) {
-        const uint64_t c = context & ((1ull << 10 * n) - 1);
-        const uint32_t e = find(m, c, n), f = e ? find(m, c << 10 | piece, n + 1) : 0;      // nothing can follow a context that is not there
-        if (f) return (cost + (int)(f >> 6 & 127)) / -8.0f;
-        cost += e & 63;
-    }
-    const uint32_t f = find(m, piece, 1);
-    return (cost + (f ? (int)(f >> 6 & 127) : 127)) / -8.0f;
+    int cost = 0, n = length < m->order ? length : m->order - 1;
+    uint8_t known, longer;
+    do known = ASK; while (!after(m, context, n, piece, &known, &longer, &cost) && n--);
+    return cost / -8.0f;
 }
 
 // ---- the search
-typedef struct { uint64_t id, context; float b, nb, lm, sum; int32_t node; int16_t last; uint8_t length; } text_t;   // b, nb: log probability of ending in silence, in a piece
-struct beam_s { const lm_t *m; int blank, n, nodes; float weight, bonus; text_t now[BEAMS], next[BEAMS * 24]; struct { int32_t up; int16_t piece; } node[]; };
+typedef struct {
+    uint64_t id, from, context, known;                            // from: the id without the last piece; known: see after(), a byte for every n
+    float b, nb, own, lm;                                         // log probability of ending in silence, in a piece, of both; by the language model
+    int32_t node;                                                 // below 0: new in this frame, ~node is that of the text it came from
+    int16_t last;
+    uint8_t length;
+} text_t;
+struct beam_s {
+    const lm_t *m;
+    struct { int32_t up; int16_t piece; } *node;                  // how every text was made, piece by piece
+    int blank, n, nodes;
+    float weight, bonus;
+    int16_t at[2 * BEAMS];                                        // places in text[]: those of the n best, the best one first, then the free ones
+    text_t text[2 * BEAMS];                                       // the texts of the last frame, and as many new ones
+};
 #define NONE -1e30f
 
-static inline float add(float a, float b) { const float d = a > b ? b - a : a - b; return d < -12 ? (a > b ? a : b) : (a > b ? a : b) + log1pf(expf(d)); }
+// log(exp(a) + exp(b)); of two impossible ones (-inf) as well
+static inline float add(float a, float b) { const float m = a > b ? a : b, d = a > b ? b - a : a - b; return d >= -12 ? m + log1pf(expf(d)) : m; }
 
 beam_t *beam_new(const lm_t *m, int blank, int frames, float weight, float bonus, void *(*get)(size_t))
 {
     beam_t *s = get(sizeof *s + sizeof s->node[0] * (frames * BEAMS + 1));
     if (!s) return s;
     s->m = m, s->blank = blank, s->n = s->nodes = 1, s->weight = weight, s->bonus = bonus;
-    s->now[0] = (text_t){.id = 1, .context = m ? m->start : 0, .b = 0, .nb = NONE, .node = 0, .last = -1, .length = m ? 1 : 0};
-    s->node[0].up = -1;
+    s->node = (void *)(s + 1);
+    for (int i = 0; i < 2 * BEAMS; i++) s->at[i] = i;
+    s->text[0] = (text_t){.id = 1, .context = m ? m->start : 0, .known = ~0ull, .b = 0, .nb = NONE, .node = 0, .last = -1, .length = m ? 1 : 0};
     return s;
 }
+
+typedef struct { float value; int what; } best_t;                 // for a list of the best so far, the best one first; of equal ones the earlier
+
+static inline void insert(best_t *list, int i, float value, int what)               // at place i or before it; who is there falls out
+{
+    for (; i && list[i - 1].value < value; i--) list[i] = list[i - 1];
+    list[i] = (best_t){value, what};
+}
+
+static inline int fits(const best_t *list, int n, float sum) { return sum >= list[0].value - 14 && (n < BEAMS || sum > list[n - 1].value); }
 
 void beam_step(beam_t *s, const float *p)
 {
@@ -70,43 +106,65 @@ void beam_step(beam_t *s, const float *p)
         for (; j && p[pick[j - 1]] < p[i]; j--) pick[j] = pick[j - 1];
         pick[j] = i;
     }
-    int n = 0;
+    const int before = s->n;
+    struct { float b, own; uint32_t done; } was[BEAMS];           // the texts as they came; done: a bit for every picked piece that is dealt with
+    best_t list[BEAMS];
     float best = NONE;
-    for (int a = 0; a < s->n; a++) {                              // the same text goes on: silence, or the last piece held
-        text_t *t = &s->now[a], *u = &s->next[n++];
-        *u = *t, u->b = add(t->b, t->nb) + p[blank], u->nb = t->last >= 0 ? t->nb + p[t->last] : NONE;
-        const float v = add(u->b, u->nb) + t->lm;
+    int n = 0, used = before;
+    for (int a = 0; a < before; a++) {                            // the same text goes on: silence, or the last piece held
+        text_t *t = &s->text[s->at[a]];
+        was[a].b = t->b, was[a].own = t->own, was[a].done = 0;
+        t->b = t->own + p[blank], t->nb = t->last >= 0 ? t->nb + p[t->last] : NONE, t->own = add(t->b, t->nb);
+        const float v = t->own + t->lm;
         if (v > best) best = v;
     }
-    const int kept = n;
-    for (int a = 0; a < s->n; a++) {                              // one more piece
-        const text_t *t = &s->now[a];
-        const float all = add(t->b, t->nb);
+    for (int j = 0; j < before; j++) {                            // or it comes once more, from the text without its last piece: the only way to it
+        text_t *u = &s->text[s->at[j]];
+        int i = 0, a = 0;
+        while (i < k && pick[i] != u->last) i++;
+        while (i < k && a < before && s->text[s->at[a]].id != u->from) a++;
+        if (i < k && a < before) {
+            const text_t *t = &s->text[s->at[a]];
+            const float v = (u->last == t->last ? was[a].b : was[a].own) + p[u->last];
+            if (!(v + t->lm < best - 12)) u->nb = add(u->nb, v), u->own = add(u->b, u->nb);
+            was[a].done |= 1u << i;
+        }
+        insert(list, n++, u->own + u->lm, s->at[j]);
+    }
+    for (int a = 0; a < before; a++) {                            // one more piece
+        text_t *t = &s->text[s->at[a]];
         for (int i = 0; i < k; i++) {
             const int c = pick[i];
-            const float v = (c == t->last ? t->b : all) + p[c];
-            if (v + t->lm < best - 12) { if (c != t->last) break; continue; }
-            const uint64_t id = mix(t->id * 1031 + c + 1);
-            int j = 0;
-            while (j < kept && s->next[j].id != id) j++;
-            if (j < kept) { s->next[j].nb = add(s->next[j].nb, v); continue; }      // it is one of the texts already kept
-            if (n == BEAMS * 24) break;
-            text_t *u = &s->next[n++];
-            u->id = id, u->b = NONE, u->nb = v, u->last = c, u->node = ~t->node;     // ~: its node comes when it survives
-            u->lm = t->lm + s->bonus + (s->m ? s->weight * lm_score(s->m, t->context, t->length, c) : 0);
-            u->context = t->context << 10 | c, u->length = t->length < 5 ? t->length + 1 : 5;
+            const float v = (c == t->last ? was[a].b : was[a].own) + p[c];
+            float lm = t->lm + s->bonus, sum = v + lm;            // the most that it can become: the language model only takes away
+            if (v + t->lm < best - 12 || !fits(list, n, sum)) { if (c != t->last) break; continue; }
+            if (was[a].done >> i & 1) continue;
+            uint64_t known = ~0ull;
+            if (s->m) {                                           // not one look more than it takes to see that it does not fit
+                int cost = 0, l = t->length < s->m->order ? t->length : s->m->order - 1;
+                uint32_t f;
+                do {
+                    f = after(s->m, t->context, l, c, (uint8_t *)&t->known + l, (uint8_t *)&known + l + 1, &cost);
+                    const float less = s->weight * (cost / -8.0f);
+                    lm = t->lm + s->bonus + less, sum = v + lm;
+                } while (!f && l-- && fits(list, n, sum));
+                if (!fits(list, n, sum)) continue;
+            }
+            int at = list[n - 1].what;                            // the place of a new one that falls out, or a free one
+            if (n < BEAMS || s->text[at].node >= 0) at = s->at[used++];
+            insert(list, n < BEAMS ? n++ : n - 1, sum, at);
+            s->text[at] = (text_t){.id = mix(t->id * 1031 + c + 1), .from = t->id, .context = t->context << 10 | c, .known = known, .node = ~t->node,
+                                   .b = NONE, .nb = v, .own = v, .lm = lm, .last = c, .length = t->length < 5 ? t->length + 1 : 5};
         }
     }
-    for (int i = 0; i < n; i++) s->next[i].sum = add(s->next[i].b, s->next[i].nb) + s->next[i].lm;
-    s->n = 0;
-    while (s->n < BEAMS && s->n < n) {                            // the best ones go on
-        int j = 0;
-        for (int i = 1; i < n; i++) if (s->next[i].sum > s->next[j].sum) j = i;
-        if (s->next[j].sum <= NONE / 2 || (s->n && s->next[j].sum < s->now[0].sum - 14)) break;
-        text_t *u = &s->now[s->n++];
-        *u = s->next[j], s->next[j].sum = 2 * NONE;
+    while (n && (list[n - 1].value <= NONE / 2 || list[n - 1].value < list[0].value - 14)) n--;
+    for (int i = 0, j; i < n; i++) {                              // the best ones go on
+        for (j = i; s->at[j] != list[i].what; j++);
+        s->at[j] = s->at[i], s->at[i] = list[i].what;
+        text_t *u = &s->text[s->at[i]];
         if (u->node < 0) s->node[s->nodes].up = ~u->node, s->node[s->nodes].piece = u->last, u->node = s->nodes++;
     }
+    s->n = n;
 }
 
 int beam_text(beam_t *s, uint16_t *out, int cap, float *own)
@@ -114,23 +172,28 @@ int beam_text(beam_t *s, uint16_t *out, int cap, float *own)
     int j = 0, n = 0;
     float best = 3 * NONE;
     for (int i = 0; i < s->n; i++) {
-        const float v = s->now[i].sum + (s->m ? s->weight * lm_score(s->m, s->now[i].context, s->now[i].length, s->m->end) : 0);
+        const text_t *t = &s->text[s->at[i]];
+        if (t->own + t->lm <= best) break;                        // neither it nor one behind it
+        const float v = t->own + t->lm + (s->m ? s->weight * lm_score(s->m, t->context, t->length, s->m->end) : 0);
         if (v > best) best = v, j = i;
     }
-    if (own) *own = add(s->now[j].b, s->now[j].nb);
-    for (int i = s->now[j].node; i > 0; i = s->node[i].up) n++;
+    const text_t *t = &s->text[s->at[j]];
+    if (own) *own = t->own;
+    for (int i = t->node; i > 0; i = s->node[i].up) n++;
     int k = n;
-    for (int i = s->now[j].node; i > 0; i = s->node[i].up) if (--k < cap) out[k] = s->node[i].piece;
+    for (int i = t->node; i > 0; i = s->node[i].up) if (--k < cap) out[k] = s->node[i].piece;
     return n < cap ? n : cap;
 }
 
 int beam_run(const lm_t *m, const int8_t *y, int stride, int frames, int blank, int e, float weight, float bonus, uint16_t *out, int cap, void *(*get)(size_t), void (*put)(void *), float *sure)
 {
     float *p = get(sizeof(float) * (blank + 1 + 256)), *ex = p + blank + 1;
-    beam_t *b = p ? beam_new(m, blank, frames, weight, bonus, get) : NULL;
+    beam_t *b = p ? beam_new(m, blank, 0, weight, bonus, get) : NULL;                    // the lists alone: under 3 KB, which fit into fast memory
+    void *node = b ? get(sizeof b->node[0] * (frames * BEAMS + 1)) : NULL;               // up to 25 KB, and nobody reads them before the end
     int n = -1;
-    if (b) {
+    if (node) {
         const float s = ldexpf(1, e);
+        b->node = node;
         float quiet = 0, own;                                     // log probability of silence from the first frame to the last
         for (int v = -128; v < 128; v++) ex[v + 128] = expf(v * s);
         for (int i = 0; i < frames; i++, y += stride) {
@@ -144,6 +207,6 @@ int beam_run(const lm_t *m, const int8_t *y, int stride, int frames, int blank, 
         n = beam_text(b, out, cap, &own);
         if (sure) *sure = own - quiet;
     }
-    put(b), put(p);
+    put(node), put(b), put(p);
     return n;
 }
