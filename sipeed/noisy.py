@@ -3,7 +3,9 @@
 
   noisy.py make FRAMES          build/ai/noisy-FRAMES: input for every sentence that fits, clean and with 20 to 0 dB, three noises each. Never used to measure steps:
                                 sentences 4 and 5 are left out
-  noisy.py count FOLDER ...     after tpu/noisy.sh or npu/noisy.sh"""
+  noisy.py kpu FRAMES NAME      the same through ../k230/kpu/build/NAME.kmodel in the simulator of the K230: build/ai/kpu-FRAMES-NAME
+  noisy.py count FOLDER ...     after that, or after tpu/noisy.sh or npu/run.sh"""
+import multiprocessing
 import pathlib
 import sys
 
@@ -37,6 +39,15 @@ def make(frames):
     print(folder.name, len(list(folder.glob("*.npz"))), "inputs")
 
 
+def through_kpu(frames, name):
+    folder, names = AI / f"kpu-{frames}-{name}", ready(frames)[0]
+    folder.mkdir(exist_ok=True)
+    with multiprocessing.get_context("spawn").Pool(kpu.AT_ONCE) as pool:
+        for n, y in zip(names, pool.imap(kpu.simulate, [(name, f"n{n}-{frames}") for n in names], 1)):
+            np.save(folder / f"noisy-{n}.npy", y.T.astype(np.float32))
+    print(folder.name, len(names))
+
+
 def count(folders):
     frames = int(folders[0].split("-")[1])
     names, long = ready(frames)
@@ -60,4 +71,11 @@ def count(folders):
         print(f"{w:18}{k.sum():15}{100 * k.sum() / letters:9.1f}{f'{same} of {len(names)}':>22}{f'{better} / {worse}':>19}{gap:21.2f}")
 
 
-make(int(sys.argv[2])) if sys.argv[1] == "make" else count(sys.argv[2:])
+if __name__ == "__main__":
+    what, *rest = sys.argv[1:]
+    if what == "make":
+        make(int(rest[0]))
+    elif what == "kpu":
+        through_kpu(int(rest[0]), rest[1])
+    else:
+        count(rest)
