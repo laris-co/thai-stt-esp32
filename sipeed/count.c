@@ -1,5 +1,5 @@
 // A plugin for the QEMU of the C906's maker: how many instructions a program ran, all of them, told at its end. Not a time. That QEMU is older than the one of
-// ../k230 and lets no program ask for the number in between (../k230/count.c), so check.sh runs a sound once and twice and takes the difference.
+// ../k230 and lets no program ask for the number in between (../k230/count.c), so count.sh runs a sound once and twice and takes the difference.
 #include <qemu-plugin.h>
 #include <stdio.h>
 
