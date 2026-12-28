@@ -65,7 +65,7 @@ class ThaiStt final : public Component {
 #endif
 
  protected:
-  static constexpr int ROOM = 6220160 + 65536;                 // bytes: a model with 4-bit weights, and some more for the next one
+  static constexpr int ROOM = 6220160 + 65536;                 // bytes: the model, and some more for the next one
   void task_();
   bool load_();
 #ifdef THAI_STT_FROM_NET

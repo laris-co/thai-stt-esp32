@@ -1,6 +1,6 @@
 """thai_stt: Thai speech to text on the board itself (ESP32-S3 with 8 MB PSRAM). No sound leaves the board.
 
-The model (6.2 MB, 4-bit weights) and the language model (3.9 MB) lie in the chip's flash, in partitions named "model" and "words";
+The model (6.2 MB, 8-bit weights) and the language model (3.9 MB) lie in the chip's flash, in partitions named "model" and "words";
 `esphome run` over USB writes them there. Or the model comes over HTTP at every start (model_url), checked against its .md5; then the
 language model is built into the app itself.
 The app feeds 16 kHz sound from its microphone. A voice alone begins a recording, or start() and stop() mark what to write down;

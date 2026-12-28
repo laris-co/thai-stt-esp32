@@ -39,7 +39,7 @@ import pc  # noqa: E402
 import to_onnx  # noqa: E402
 
 MODEL = [str(ROOT / "model" / f) for f in ("thai-stt.mmrt", "thai-stt.lm")]
-BOARDS = {"short": "64acf06f", "middle": "30db36cb", "long": "bcc78cc6", "middle-noise": "e2569f49", "long-noise": "e53b9cf4"}  # checksums of the scores
+BOARDS = {"short": "cab0dd0d", "middle": "aafba112", "long": "64dd0df6", "middle-noise": "81e29d8e", "long-noise": "ff79becc"}  # checksums of the scores
 MEASURE = ["4", "4-noise", "5", "5-noise"]  # the sentences of ../../test/speech that those five are not made of
 AT_ONCE = int(os.environ.get("CPUS", 2))  # what nncase.sh gives us: Python would count all processors of the PC
 

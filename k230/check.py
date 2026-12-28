@@ -30,7 +30,7 @@ import bench  # noqa: E402
 import pc  # noqa: E402
 
 MODEL = [str((HERE / "../model" / f).resolve()) for f in ("thai-stt.mmrt", "thai-stt.lm")]
-BOARDS = {"short": 0x64ACF06F, "middle": 0x30DB36CB, "long": 0xBCC78CC6, "middle-noise": 0xE2569F49, "long-noise": 0xE53B9CF4}  # ESP32-S3 and ESP32-P4 alike
+BOARDS = {"short": 0xCAB0DD0D, "middle": 0xAAFBA112, "long": 0x64DD0DF6, "middle-noise": 0x81E29D8E, "long-noise": 0xFF79BECC}  # ESP32-S3 and ESP32-P4 alike
 C908 = ["qemu-riscv64", "-cpu", "thead-c908v"]
 RUN = {"x86_64": [], "riscv64": C908, "riscv64-c": C908, "aarch64": ["qemu-aarch64", "-cpu", "cortex-a53"]}
 AT_ONCE = 6

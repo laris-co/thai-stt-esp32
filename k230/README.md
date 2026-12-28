@@ -17,7 +17,7 @@ docker build -t thai-stt-k230-tools .     # gcc 14.2 and QEMU 11.1.4, some minut
 ```
 
 ```
-1.wav 3.7 s aaa231ff ฝนตกอย่างหนักมากเมื่อคืนนี้
+1.wav 3.7 s 8afdb1fe ฝนตกแต่งหนักมากเมื่อคืนนี้
 ```
 
 The program is one file of 0.7 MB that needs no library. It takes about 22 MB of memory with both models: 12, measured on the PC, and 9.6 for unpacked weights,
@@ -33,14 +33,14 @@ most 10.3 s, or `/dev/stdin`. The first lines of [main.c](main.c) say what `-t`,
 
 | recording of [bench](../bench/) | ESP32-S3 and ESP32-P4 | K230 in QEMU, vectors or not | Cortex-A53 in QEMU | text |
 |---|---|---|---|---|
-| short, 2.3 s | `64acf06f` | the same | the same | the same |
-| middle, 4.6 s | `30db36cb` | the same | the same | the same |
-| long, 10.3 s | `bcc78cc6` | the same | the same | the same |
-| middle-noise, 4.6 s | `e2569f49` | the same | the same | the same |
-| long-noise, 10.3 s | `e53b9cf4` | the same | the same | the same |
+| short, 2.3 s | `cab0dd0d` | the same | the same | the same |
+| middle, 4.6 s | `aafba112` | the same | the same | the same |
+| long, 10.3 s | `64dd0df6` | the same | the same | the same |
+| middle-noise, 4.6 s | `81e29d8e` | the same | the same | the same |
+| long-noise, 10.3 s | `ff79becc` | the same | the same | the same |
 
 - The number is a checksum of all scores of the network.
-- For the ten recordings and for the 300 sounds, all of it is as on the PC, bit for bit: what goes into the network, what comes out of each of its 395 layers,
+- For the ten recordings, and with the network before this one for the 300 sounds, all of it is as on the PC, bit for bit: what goes into the network, what comes out of each of its layers,
   the scores, the text. (With vectors, the scale, the addition and the ReLU at the end of a block are one step. Then its end is compared.)
 - That needs `-ffp-contract=off`, see [build.sh](build.sh). Without it gcc fuses a multiplication and an addition on these processors, and 9 of the 300 sounds
   got a sound feature that was rounded to the other side, one of them another text. The network was the same even then, in every layer, when it got the PC's
@@ -75,6 +75,9 @@ linux/linux.sh                                  # after ./tools.sh ./build.sh. L
   that has no big core, so they ran in `virt`, whose devices are not the K230's. The KPU, a microphone, Wi-Fi. And no board has tried it.
 
 ## Instructions
+
+This section and the next one were measured with the larger network that `../model` had until 28 December 2026 (commit 4187bc8). Today's has fewer and
+narrower layers and needs less.
 
 QEMU counts them for us with [count.c](count.c): all of them, exactly, the same number in every run. **They are not a time.**
 

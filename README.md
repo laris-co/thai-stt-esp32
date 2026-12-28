@@ -40,6 +40,9 @@ idf.py flash
 
 Both write the models along with the app, 10.1 MB. Whatever was on the board before is gone.
 
+A board with a version from before 29 December 2026 needs the cable once more: the language model's file has a new form. An app that comes over the air
+does without the old file, makes more mistakes, and says so in its log.
+
 ## Use it
 
 It listens by itself: just speak. It stops when you stop. What you say within 3 seconds goes on behind the last text, for as long as you like; or let every new
@@ -97,25 +100,25 @@ Measured with the files in `model/`, on recordings that the network has never he
 
 | Test set | Sentences | Letters wrong per 100 | Without any mistake |
 |---|---|---|---|
-| [Common Voice](https://commonvoice.mozilla.org) 22, Thai: short, everyday, many microphones | 3000 | 4.7 | 60 % |
-| [FLEURS](https://huggingface.co/datasets/google/fleurs), Thai: long, from encyclopedia and news | 943 | 8.3 | 15 % |
+| [Common Voice](https://commonvoice.mozilla.org) 22, Thai: short, everyday, many microphones | 3000 | 4.6 | 62 % |
+| [FLEURS](https://huggingface.co/datasets/google/fleurs), Thai: long, from encyclopedia and news | 943 | 8.1 | 16 % |
 
 In worse conditions, letters wrong per 100 (300 sentences of each set; the noises and rooms are of the kind that the network has trained with):
 
 | | as recorded | in a room with echo | noise 20 dB below the voice | 10 dB | 5 dB | echo and 10 dB |
 |---|---|---|---|---|---|---|
-| Common Voice | 5.0 | 7.5 | 6.2 | 9.3 | 15.1 | 17.1 |
-| FLEURS | 8.5 | 9.9 | 8.9 | 11.3 | 15.8 | 18.2 |
+| Common Voice | 5.3 | 7.4 | 6.3 | 8.6 | 15.3 | 17.3 |
+| FLEURS | 8.2 | 9.7 | 8.6 | 11.0 | 16.0 | 17.7 |
 
-What it is bad at: English words, rare names, two people at once, loud music. Now and then it writes a short word for a noise. The board leaves out a text
+What it is bad at: English words, rare names, two people at once, loud music. Now and then it writes a short word for a noise: for 53 of 510 sounds and pieces of music of 4 s, one after the other. The board leaves out a text
 when two things are true at once: the network itself hardly believes it, and the sound does not change the way a spoken word does. It also leaves out texts that are nothing but a
 grunt like อืม or โอ้, because that is what most noises become. More in [model/README.md](model/README.md).
 
 ## How it works
 
 ```
- microphone ─► 80 sound features ─► Citrinet-256, 4-bit weights ─► 512 word pieces ─► search with a language model ─► text
-   16 kHz        every 10 ms          9.8 million weights            every 80 ms        5 pieces in a row, 3.9 MB
+ microphone ─► 80 sound features ─► Citrinet, 8-bit weights     ─► 512 word pieces ─► search with a language model ─► text
+   16 kHz        every 10 ms          6.1 million weights            every 80 ms        5 pieces in a row, 3.9 MB
 ```
 
 - The network is written down in [training/](training/): how to make it again from open data, and how to teach it your voice or your words.
