@@ -303,7 +303,7 @@ void beam_hear(beam_in_t *in)
         for (int c = 0; c < in->blank; c++) if (y[c] >= high - wide && y[c] * in->step - sum > top - 7) k = choose(pick, k, y[c], c);
         f->n = k;
         while (k--) f->piece[k] = pick[k].what, f->y[k] = pick[k].value;
-        atomic_store_explicit(&in->ready, i + 1, memory_order_release);
+        __atomic_store_n(&in->ready, i + 1, __ATOMIC_RELEASE);
     }
 }
 
@@ -317,7 +317,7 @@ int beam_run(const lm_t *m, beam_in_t *in, float weight, float bonus, uint16_t *
         b->node = node;
         float quiet = 0, own;                                     // log probability of silence from the first frame to the last
         for (int i = 0; i < in->frames; i++) {
-            while (atomic_load_explicit(&in->ready, memory_order_acquire) <= i);         // the other core is at it
+            while (__atomic_load_n(&in->ready, __ATOMIC_ACQUIRE) <= i);         // the other core is at it
             const beam_frame_t *f = &in->frame[i];
             const int8_t *y = in->y + i * in->stride;
             const float sum = f->sum, silence = y[in->blank] * s - sum;
