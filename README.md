@@ -127,6 +127,8 @@ grunt like อืม or โอ้, because that is what most noises become. More
 - Tests without a board: [test/emulator.sh](test/emulator.sh) runs the real app in Espressif's emulator, with a finger on its screen; `tools/listen.py` shows on a PC what the board
   would show, and when.
 - The same recogniser as a program for Linux on a K230, the chip of the CanMV-K230 boards: [k230/](k230/). So far in an emulator only.
+- And for Sipeed's LicheeRV Nano, MaixCAM and MaixCAM2, with the network on their AI units: [sipeed/](sipeed/). In emulators and the makers' simulators only.
+- The book about how the recogniser got faster belongs to the state with the tag [`book-2`](https://github.com/laris-co/thai-stt-esp32/tree/book-2).
 
 ## Licences
 

@@ -2,7 +2,7 @@
 """The sentences of ../test/speech in more and more noise, for both simulators: how many letters are wrong, against what was really said.
 
   noisy.py make FRAMES          build/ai/noisy-FRAMES: input for every sentence that fits, clean and with 20 to 0 dB, three noises each. Never used to measure steps:
-                                sentences 4 and 5 are left out
+                                sentences 4 and 5 are left out. For 501 frames sentence 3 is too long: two sentences remain
   noisy.py kpu FRAMES NAME      the same through ../k230/kpu/build/NAME.kmodel in the simulator of the K230: build/ai/kpu-FRAMES-NAME
   noisy.py count FOLDER ...     after that, or after tpu/noisy.sh or npu/run.sh"""
 import multiprocessing

@@ -1,7 +1,8 @@
 # The network on the K230's AI unit
 
 The KPU is the part of a K230 that computes neural networks. Can it compute ours? There was no board. The numbers here are
-from the larger network that `../../model` had until 28 December 2026 (commit 4187bc8), not from today's. We asked nncase, the maker's compiler for the KPU, and the
+from the larger network that `../../model` had until 28 December 2026 (commit 4187bc8), not from today's: that one is in a table
+of [../../sipeed](../../sipeed/README.md), beside the AI units of two other chips. It fits too, in 7.7 MB for 5 s of sound. We asked nncase, the maker's compiler for the KPU, and the
 simulator that comes with it.
 
 - **It fits.** All 395 layers run on the KPU, none is left to the processor. That includes the ones we had doubts about: filters over time with up to 41 taps,
