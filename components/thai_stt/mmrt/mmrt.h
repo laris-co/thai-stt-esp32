@@ -120,6 +120,10 @@ const int8_t *mmrt_run(mmrt_model_t *m, const int8_t *input, int T_in, int *T_ou
 
 void mmrt_close(mmrt_model_t *m, mmrt_free_fn release);
 
+// For work before and after the network: fn does the numbers `from` to `to`, `to` not included. Of 0 to n, one core of the S3 and the P4 takes the first
+// half and the calling one the second, at the same time; elsewhere it's one call for all.
+void mmrt_split(void (*fn)(void *arg, int from, int to), void *arg, int n);
+
 // Bytes of one output group (16 channels) of 1x1 weights with C inputs, in format wfmt.
 size_t mmrt_wgroup_bytes(int C, int wfmt);
 

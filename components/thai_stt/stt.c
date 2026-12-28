@@ -156,6 +156,22 @@ static void step(int i, const mmrt_op_t *op, const int8_t *y, int T, int C)
 }
 #endif
 
+typedef struct { const int8_t *y; int C, n, found; stt_out_t *o; } last_t;
+
+static void last(void *arg, int from, int to)          // 0: what the scores say by themselves, 1: the search. One core for each
+{
+    last_t *l = arg;
+    for (int i = from; i < to; i++) {
+        if (i) l->found = L.tab && search(l->y, l->C, l->n, l->o) >= 0;
+        else {
+            rests(l->y, l->C, l->n, l->o);
+            uint32_t crc = 0;
+            for (int k = 0; k < l->n; k++) crc = esp_rom_crc32_le(crc, (const uint8_t *)l->y + k * l->C, PIECES + 1);
+            l->o->crc = crc;
+        }
+    }
+}
+
 int stt_feat(const int8_t *q, int T, stt_out_t *o)
 {
     if ((uintptr_t)q & 15) {                           // the vector unit drops the low 4 bits of an address without a word
@@ -178,10 +194,10 @@ int stt_feat(const int8_t *q, int T, stt_out_t *o)
     }
     const int C = M.tensors[M.hdr->output].channels;
     int64_t u = esp_timer_get_time();
-    o->net_ms = (u - t) / 1000.0f, o->frames = n, o->crc = 0, o->text[0] = 0;
-    rests(y, C, n, o);
-    for (int i = 0; i < n; i++) o->crc = esp_rom_crc32_le(o->crc, (const uint8_t *)y + i * C, PIECES + 1);
-    if (!L.tab || search(y, C, n, o) < 0) loudest(y, C, n, o);
+    o->net_ms = (u - t) / 1000.0f, o->frames = n, o->text[0] = 0;
+    last_t l = {y, C, n, 0, o};
+    mmrt_split(last, &l, 2);
+    if (!l.found) loudest(y, C, n, o);
     o->text_ms = (esp_timer_get_time() - u) / 1000.0f;
     put(M.buf[M.hdr->output]), M.buf[M.hdr->output] = NULL;                  // the engine would keep it until the next sentence
     return 0;

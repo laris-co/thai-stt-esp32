@@ -870,3 +870,9 @@ int mmrt_p4_pw_tail(const int8_t *x, int C, int stride, const int8_t *w, const i
 
 void mmrt_p4_mean_of_sums(int T, int C, int e_in, int e_out, int8_t *y) { mean_of(s_sums, T, C, e_in, e_out, y); }
 #endif
+
+#ifdef MMRT_P4
+void mmrt_split(void (*fn)(void *arg, int from, int to), void *arg, int n) { split_frames(fn, arg, n); }
+#else
+void mmrt_split(void (*fn)(void *arg, int from, int to), void *arg, int n) { fn(arg, 0, n); }
+#endif

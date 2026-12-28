@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "citrinet_tables.h"
+#include "mmrt.h"
 
 #ifdef STT_USE_DSP  // ESP32-S3: esp-dsp's hand-optimized FFT (device build only)
 #include "dsps_fft2r.h"
@@ -136,37 +137,49 @@ void stt_frames(const int16_t *pcm, int n, int to, float *out, float *scratch, s
     if (to > sums->t) sums->t = to;
 }
 
+typedef struct { const float *feats; int8_t *q; float scale, mean[MEL_N], std[MEL_N], k[MEL_N]; } level_t;
+
+// Frames t to `to`. The byte is floorf((f - mean) / std * scale + 0.5f). But a division is slow, on the S3 a call into the ROM: so a multiplication, in 1/2048
+// steps. Where a byte holds the result, the roundings of both ways (three times 2^-24 of it, twice 2^-17) come to less than 1/20000, whatever std is. So
+// they differ only right beside a border between two bytes: what lies within 1/2048 of one, and what fits no byte, gets the division after all.
+static void level(void *arg, int t, int to)
+{
+    const level_t *l = arg;
+    const float *f = l->feats + (size_t)t * MEL_N, *mean = l->mean, *std = l->std, *k = l->k;
+    int8_t *q = l->q + (size_t)t * MEL_N;
+    for (; t < to; t++, f += MEL_N, q += MEL_N) {
+        uint8_t again[MEL_N], *a = again;
+        for (int m = 0; m < MEL_N; m += 4) {                 // four at a time: a chip waits some cycles for each result
+            // 1024: rounds. 2: beside a border the low 11 bits are 0 to 3. That is from 2 steps below it to 2 above, or from 3 to 1 where b is negative,
+            // because (int) cuts towards 0. (No overflow: nothing lies sqrt(T) deviations from its mean)
+            const float d0 = f[m] - mean[m], d1 = f[m + 1] - mean[m + 1], d2 = f[m + 2] - mean[m + 2], d3 = f[m + 3] - mean[m + 3];
+            const float e0 = d0 * k[m] + 1026.0f, e1 = d1 * k[m + 1] + 1026.0f, e2 = d2 * k[m + 2] + 1026.0f, e3 = d3 * k[m + 3] + 1026.0f;
+            const int b0 = (int)e0, b1 = (int)e1, b2 = (int)e2, b3 = (int)e3;
+#define BYTE(i, b) q[m + i] = b >> 11; if (!(b & 0x7FC) || (unsigned)((b >> 11) + 128) > 255) *a++ = m + i
+            BYTE(0, b0); BYTE(1, b1); BYTE(2, b2); BYTE(3, b3);
+#undef BYTE
+        }
+        while (a > again) {
+            const int m = *--a;
+            const float v = floorf((f[m] - mean[m]) / std[m] * l->scale + 0.5f);
+            q[m] = v > 127 ? 127 : v < -128 ? -128 : (int)v;
+        }
+    }
+}
+
 void stt_quantize(const float *feats, const stt_sums_t *sums, int exponent, int8_t *q)
 {
     const int T = sums->t;
     const double *sum = sums->sum, *sumsq = sums->sumsq;
-    const float scale = ldexpf(1.0f, -exponent);
+    level_t l = {feats, q, ldexpf(1.0f, -exponent)};
     // Per-feature normalization over time, unbiased std + 1e-5.
-    float mean[MEL_N], std[MEL_N], k[MEL_N];
     for (int m = 0; m < MEL_N; m++) {
         double mu = sum[m] / T, var = (sumsq[m] - sum[m] * mu) / (T > 1 ? T - 1 : 1);
-        mean[m] = (float)mu;
-        std[m] = (float)sqrt(var > 0 ? var : 0) + 1e-5f;
-        k[m] = 2048 * scale / std[m];
+        l.mean[m] = (float)mu;
+        l.std[m] = (float)sqrt(var > 0 ? var : 0) + 1e-5f;
+        l.k[m] = 2048 * l.scale / l.std[m];
     }
-    // The byte is floorf((f - mean) / std * scale + 0.5f). But a division is slow, on the S3 a call into the ROM: so a multiplication, in 1/2048 steps.
-    // Where a byte holds the result, the roundings of both ways (three times 2^-24 of it, twice 2^-17) come to less than 1/20000, whatever std is. So
-    // they differ only right beside a border between two bytes: what lies within 1/2048 of one, and what fits no byte, gets the division after all.
-    for (int t = 0; t < T; t++, feats += MEL_N, q += MEL_N) {
-        uint8_t again[MEL_N], *a = again;
-        for (int m = 0; m < MEL_N; m++) {
-            // 1024: rounds. 2: beside a border the low 11 bits are 0 to 3. That is from 2 steps below it to 2 above, or from 3 to 1 where b is negative,
-            // because (int) cuts towards 0. (No overflow: nothing lies sqrt(T) deviations from its mean)
-            const int b = (int)((feats[m] - mean[m]) * k[m] + 1026.0f), c = b >> 11;
-            q[m] = c;
-            if (!(b & 0x7FC) || (unsigned)(c + 128) > 255) *a++ = m;
-        }
-        while (a > again) {
-            const int m = *--a;
-            const float v = floorf((feats[m] - mean[m]) / std[m] * scale + 0.5f);
-            q[m] = v > 127 ? 127 : v < -128 ? -128 : (int)v;
-        }
-    }
+    mmrt_split(level, &l, T);
 }
 
 int stt_out_frames(int T)

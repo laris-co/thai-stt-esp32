@@ -354,6 +354,22 @@ static void part_range(int n, int part, int *b, int *e)
     *e = part == 0 ? h : n;
 }
 
+typedef struct { void (*fn)(void *arg, int from, int to); void *arg; int n; } split_t;
+
+static void split_part(void *arg, int part)
+{
+    const split_t *s = (const split_t *)arg;
+    int b, e;
+    part_range(s->n, part, &b, &e);
+    if (e > b) s->fn(s->arg, b, e);
+}
+
+void mmrt_split(void (*fn)(void *arg, int from, int to), void *arg, int n)
+{
+    split_t s = {fn, arg, n};
+    run_parts(split_part, &s);
+}
+
 // int32 bias -> QACC load format: per 16-output group, two halves of 8 lanes x 20 bits
 // packed little-endian (20 bytes), each half padded to 32 bytes.
 // round: added to every one (mmrt_s3_c1_beat wants the rounding in the bias)
