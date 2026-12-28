@@ -20,7 +20,7 @@ docker build -t thai-stt-k230-tools .     # gcc 14.2 and QEMU 11.1.4, some minut
 1.wav 3.7 s 8afdb1fe ฝนตกแต่งหนักมากเมื่อคืนนี้
 ```
 
-The program is one file of 0.7 MB that needs no library. It takes about 22 MB of memory with both models: 12, measured on the PC, and 9.6 for unpacked weights,
+The program is one file of 0.7 MB that needs no library. It takes about 19 MB of memory with both models: 12, measured on the PC, and 7 for unpacked weights,
 which the one without vectors does not have. A board would need this file and the two of [model](../model/). Sounds are WAV files with 16 kHz, mono, 16 bit, at
 most 10.3 s, or `/dev/stdin`. The first lines of [main.c](main.c) say what `-t`, `-i`, `-c` and `-f` do.
 
