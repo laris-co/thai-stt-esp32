@@ -13,6 +13,21 @@
 // Every call says how many numbers it wants (vl) and never more than 128 bits per register hold: longer registers give the same results.
 
 #define V(name) __riscv_##name
+#ifdef __riscv_xtheadvector     // The older vectors of a C906 (RVV 0.7.1; LicheeRV Nano, MaixCAM): no half registers, tables only read in order, other names
+#define WIDER_U8(p, vl) V(vlmul_trunc_v_u16m2_u16m1)(V(vwcvtu_x_x_v_u16m2)(V(vle8_v_u8m1)(p, vl), vl))
+#define WIDER_I8(p, vl) V(vwcvt_x_x_v_i16m4)(V(vle8_v_i8m2)(p, vl), vl)
+#define LOOKUP V(vloxei8)
+#define OP(name) "th." name
+#define LOAD8 "th.vle.v"
+#define AS_BEFORE ""
+#else
+#define WIDER_U8(p, vl) V(vzext_vf2_u16m1)(V(vle8_v_u8mf2)(p, vl), vl)
+#define WIDER_I8(p, vl) V(vsext_vf2_i16m4)(V(vle8_v_i8m2)(p, vl), vl)
+#define LOOKUP V(vluxei8)
+#define OP(name) name
+#define LOAD8 "vle8.v"
+#define AS_BEFORE ", ta, ma"
+#endif
 #define UP __RISCV_VXRM_RNU                                    // rounds half up, as the engine does
 #define INLINE static inline __attribute__((always_inline))
 #define NOT_INLINE static __attribute__((noinline))
@@ -81,9 +96,9 @@ static void unpack_cb4(int8_t *dst, const uint8_t *src, int C)
     const vuint8m1_t lane = V(vsll)(V(vid_v_u8m1)(16), 4, 16);
     const uint8_t *idx = src + 256;
     for (int c = 0; c < C; c++, idx += 8, dst += W) {
-        const vuint16m1_t i = V(vzext_vf2_u16m1)(V(vle8_v_u8mf2)(idx, 8), 8);
+        const vuint16m1_t i = WIDER_U8(idx, 8);
         const vuint8m1_t level = V(vreinterpret_v_u16m1_u8m1)(V(vand)(V(vor)(i, V(vsll)(i, 4, 8), 8), 0x0f0f, 8));
-        V(vse8)(dst, V(vluxei8)((const int8_t *)src, V(vor)(level, lane, 16), 16), 16);
+        V(vse8)(dst, LOOKUP((const int8_t *)src, V(vor)(level, lane, 16), 16), 16);
     }
 }
 
@@ -176,13 +191,13 @@ INLINE void add_up(const int frames, vint16m4_t *s0, vint16m4_t *s1, vint16m4_t 
     const uint16_t *at = in->at + i;
     long pairs = (to - i) / 2, one = (to - i) & 1, a, v;
     vint8m2_t p, q;
-#define LOAD(n, to) "lhu %[a], 2*" n "(%[at])\n add %[a], %[a], %[w]\n vle8.v %[" to "], (%[a])\n"
-#define MUL1(w) "vwmacc.vx %[s0], %[v], %[" w "]\n"
-#define MUL2(w) MUL1(w) "srli %[v], %[v], 8\n vwmacc.vx %[s1], %[v], %[" w "]\n"
-#define MUL3(w) MUL2(w) "srli %[v], %[v], 8\n vwmacc.vx %[s2], %[v], %[" w "]\n"
-#define MUL4(w) MUL3(w) "srli %[v], %[v], 8\n vwmacc.vx %[s3], %[v], %[" w "]\n"
+#define LOAD(n, to) "lhu %[a], 2*" n "(%[at])\n add %[a], %[a], %[w]\n " LOAD8 " %[" to "], (%[a])\n"
+#define MUL1(w) OP("vwmacc.vx") " %[s0], %[v], %[" w "]\n"
+#define MUL2(w) MUL1(w) "srli %[v], %[v], 8\n " OP("vwmacc.vx") " %[s1], %[v], %[" w "]\n"
+#define MUL3(w) MUL2(w) "srli %[v], %[v], 8\n " OP("vwmacc.vx") " %[s2], %[v], %[" w "]\n"
+#define MUL4(w) MUL3(w) "srli %[v], %[v], 8\n " OP("vwmacc.vx") " %[s3], %[v], %[" w "]\n"
 #define LOOP(MUL) __asm__ volatile( \
-        "vsetvli zero, %[vl], e8, m2, ta, ma\n" LOAD("0", "p") "beqz %[pairs], 2f\n" \
+        OP("vsetvli") " zero, %[vl], e8, m2" AS_BEFORE "\n" LOAD("0", "p") "beqz %[pairs], 2f\n" \
         "1: lw %[v], 0(%[x])\n" LOAD("1", "q") MUL("p") "lw %[v], 4(%[x])\n" LOAD("2", "p") MUL("q") \
         "addi %[pairs], %[pairs], -1\n addi %[x], %[x], 8\n addi %[at], %[at], 4\n bnez %[pairs], 1b\n" \
         "2: beqz %[one], 3f\n lw %[v], 0(%[x])\n" MUL("p") "3:\n" \
@@ -328,7 +343,7 @@ static int fits(const int8_t *hi, const int8_t *lo, const int8_t *w, int K, size
         const vint8m2_t v = V(vle8_v_i8m2)(w + k * LINE, vl);
         up = ADD(up, V(vmax)(v, 0, vl), vl), down = ADD(down, V(vmin)(v, 0, vl), vl);
     }
-    const vint16m4_t h = V(vsext_vf2_i16m4)(V(vle8_v_i8m2)(hi, vl), vl), l = V(vsext_vf2_i16m4)(V(vle8_v_i8m2)(lo, vl), vl);
+    const vint16m4_t h = WIDER_I8(hi, vl), l = WIDER_I8(lo, vl);
     return !V(vcpop)(V(vmsgt)(V(vwmacc)(V(vwmul)(h, up, vl), l, down, vl), 32767, vl), vl) &&
            !V(vcpop)(V(vmslt)(V(vwmacc)(V(vwmul)(h, down, vl), l, up, vl), -32768, vl), vl);
 }
@@ -434,7 +449,7 @@ static void table(const int8_t *x, int n, const int8_t *lut, int8_t *y)
 {
     for (size_t vl; n > 0; n -= vl, x += vl, y += vl) {
         vl = V(vsetvl_e8m8)(n);
-        V(vse8)(y, V(vluxei8)(lut, V(vxor)(V(vle8_v_u8m8)((const uint8_t *)x, vl), 128, vl), vl), vl);
+        V(vse8)(y, LOOKUP(lut, V(vxor)(V(vle8_v_u8m8)((const uint8_t *)x, vl), 128, vl), vl), vl);
     }
 }
 
