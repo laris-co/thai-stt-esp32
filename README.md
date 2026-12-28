@@ -38,7 +38,7 @@ cd p4-eye
 idf.py flash
 ```
 
-Both write the models along with the app, 10.5 MB. Whatever was on the board before is gone.
+Both write the models along with the app, 10.1 MB. Whatever was on the board before is gone.
 
 ## Use it
 
@@ -115,7 +115,7 @@ grunt like อืม or โอ้, because that is what most noises become. More
 
 ```
  microphone ─► 80 sound features ─► Citrinet-256, 4-bit weights ─► 512 word pieces ─► search with a language model ─► text
-   16 kHz        every 10 ms          9.8 million weights            every 80 ms        5 pieces in a row, 4.3 MB
+   16 kHz        every 10 ms          9.8 million weights            every 80 ms        5 pieces in a row, 3.9 MB
 ```
 
 - The network is written down in [training/](training/): how to make it again from open data, and how to teach it your voice or your words.

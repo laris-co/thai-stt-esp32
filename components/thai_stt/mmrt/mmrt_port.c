@@ -481,11 +481,32 @@ typedef struct {
 } mmrt_p4_c1_t;
 void mmrt_p4_c1_group(int8_t *y, const int8_t *x, const int8_t *w, const mmrt_p4_c1_t *a);
 void mmrt_p4_c1_two(int8_t *y, const int8_t *x, const int8_t *w, const mmrt_p4_c1_t *a);
+void mmrt_p4_c1_long(int8_t *y, const int8_t *x, const int8_t *w, const mmrt_p4_c1_t *a);
+
+#include "rom/cache.h"
+#include "soc/cache_reg.h"
+#include "soc/soc.h"
+// The first-level cache fetches the next group's weights by itself, while the cores are busy with this one. One order serves both cores when they are at the
+// same group. It takes one at a time: whoever finds it busy goes on without.
+static DRAM_ATTR uint32_t s_ordering;
+static DRAM_ATTR volatile uint32_t s_ordered;
+static inline int cache_is_free(void) { return REG_READ(CACHE_L1_DCACHE_PRELOAD_CTRL_REG) & CACHE_L1_DCACHE_PRELOAD_DONE; }
+static inline void ahead(const int8_t *w, size_t n)
+{
+    if (s_ordered == (uint32_t)w || !cache_is_free() || __atomic_exchange_n(&s_ordering, 1, __ATOMIC_ACQUIRE)) return;
+    if (cache_is_free()) {                               // still: the other core did not come first
+        Cache_Start_L1_DCache_Preload((uint32_t)w & ~63u, (n + 63) & ~63u, 0);
+        s_ordered = (uint32_t)w;
+    }
+    __atomic_store_n(&s_ordering, 0, __ATOMIC_RELEASE);
+}
+#else
+static inline void ahead(const int8_t *w, size_t n) { (void)w, (void)n; }
 #endif
 
-void mmrt_c1_two(int8_t *to, const int8_t *rows)
+void mmrt_c1_two(int8_t *to, const int8_t *rows, int C)
 {
-    for (int c = 0; c < 256; c++) memcpy(to + (c & 1 ? MMRT_C1_APART : 0) + c / 2 * 16, rows + c * 16, 16);
+    for (int c = 0; c < C; c++) memcpy(to + (c & 1 ? MMRT_C1_APART(C) : 0) + c / 2 * 16, rows + c * 16, 16);
 }
 
 // one group over T frames: y[t][i] (rows y_stride apart) from x rows C + x_skip apart. two: the weights in two streams
@@ -494,12 +515,12 @@ static void c1_group(int8_t *y, const int8_t *x, const int8_t *w, const int32_t 
 {
 #ifdef MMRT_P4
     const mmrt_p4_c1_t a = {T, C / 16, y_stride, shift, FLOOR(relu), x_skip, bias};
-    (two ? mmrt_p4_c1_two : mmrt_p4_c1_group)(y, x, w, &a);
+    (!two ? mmrt_p4_c1_group : C > 256 ? mmrt_p4_c1_long : mmrt_p4_c1_two)(y, x, w, &a);
 #else
     for (int t = 0; t < T; t++, x += C + x_skip, y += y_stride)
         for (int i = 0; i < 16; i++) {
             int32_t acc = bias[i];
-            if (two) for (int c = 0; c < C; c++) acc += x[c] * w[(c & 1 ? MMRT_C1_APART : 0) + c / 2 * 16 + i];
+            if (two) for (int c = 0; c < C; c++) acc += x[c] * w[(c & 1 ? MMRT_C1_APART(C) : 0) + c / 2 * 16 + i];
             else for (int c = 0; c < C; c++) acc += x[c] * w[c * 16 + i];
             y[i] = out8(acc >> shift, 0, relu);
         }
@@ -520,18 +541,27 @@ typedef struct {
     int C, N, stride, shift, relu;
 } c1_conv_t;
 
-// frames [t0, t1), in tiles of TILE_T frames (a tile's inputs stay in cache while every group
-// of weights meets them)
+// frames [t0, t1), in tiles of 12 KB, all of the same size: a tile's inputs stay in the first-level cache while the groups of weights meet
+// them. Weights that don't fit into the second one meet all the tiles in lots of 128 KB, so that every one of them comes out of PSRAM once
+#define LOT_BYTES (128 << 10)
 static void c1_frames(void *arg, int t0, int t1)
 {
     const c1_conv_t *j = (const c1_conv_t *)arg;
-    for (int tb = t0; tb < t1; tb += TILE_T) {
-        const int n = tb + TILE_T < t1 ? TILE_T : t1 - tb;
-        for (int g = 0; g < j->N / 16; g++)
-            c1_group(j->y + (size_t)tb * j->N + g * 16, j->x + (size_t)tb * j->stride * j->C,
-                     j->w + g * MMRT_C1_GROUP(j->C), j->bias + g * 16, n, j->C,
-                     (j->stride - 1) * j->C, j->N, j->shift, j->relu, MMRT_C1_TWO(j->C));
-    }
+    const int most = j->C > 256 ? (TILE_T * 256 + j->C - 1) / j->C : TILE_T, tiles = (t1 - t0 + most - 1) / most, groups = j->N / 16;
+    const size_t gb = MMRT_C1_GROUP(j->C);
+    const int lots = (gb * groups + LOT_BYTES - 1) / LOT_BYTES;
+    for (int l = 0; l < lots; l++)
+        for (int k = 0; k < tiles; k++) {
+            const int tb = t0 + (t1 - t0) * k / tiles, n = t0 + (t1 - t0) * (k + 1) / tiles - tb;
+            const int first = groups * l / lots, end = groups * (l + 1) / lots;
+            if (n > 1) ahead(j->w + first * gb, gb);
+            for (int g = first; g < end; g++) {
+                const int next = g + 1 < end || k + 1 == tiles ? g + 1 : first;
+                if (n > 1 && next < groups) ahead(j->w + next * gb, gb);
+                c1_group(j->y + (size_t)tb * j->N + g * 16, j->x + (size_t)tb * j->stride * j->C, j->w + g * gb, j->bias + g * 16, n, j->C,
+                         (j->stride - 1) * j->C, j->N, j->shift, j->relu, MMRT_C1_TWO(j->C));
+            }
+        }
 }
 
 void mmrt_conv1x1_c1(const int8_t *x, int C, const int8_t *w, const int32_t *bias, int N, int stride,
@@ -642,17 +672,17 @@ static int s_c1_ok = -1;
 int mmrt_p4_matmul_ok(void)
 {
     if (s_c1_ok >= 0) return s_c1_ok;
-    enum { T = 5, STRIDE = 2, CMAX = 256 };
+    enum { T = 5, STRIDE = 2, CMAX = 384 };
     static int8_t x[T * STRIDE * CMAX] __attribute__((aligned(16))), w[CMAX * 16] __attribute__((aligned(16))), y[T * 32] __attribute__((aligned(16))),
-        w2[MMRT_C1_APART + 128 * 16] __attribute__((aligned(16)));
+        w2[MMRT_C1_GROUP(CMAX)] __attribute__((aligned(16)));
     static int32_t bias[16] __attribute__((aligned(16)));
     uint32_t r = 4242;
-    for (int trial = 0; trial < 42; trial++) {
-        const int C = trial % 3 == 2 ? CMAX : 16 << trial % 3 * 2, shift = trial % 14, relu = trial & 1, stride = 1 + (trial & 2) / 2;
-        for (int i = 0; i < T * STRIDE * C; i++) x[i] = trial > 38 ? -128 : (int8_t)((r = r * 1103515245 + 12345) >> 16);
-        for (int i = 0; i < C * 16; i++) w[i] = trial > 38 ? 127 : (int8_t)((r = r * 1103515245 + 12345) >> 16) >> trial % 4;
+    for (int trial = 0; trial < 50; trial++) {
+        const int k = trial % 10, C = k < 7 ? 64 + k * 32 : k < 8 ? 16 : k < 9 ? 240 : 384, shift = trial % 14, relu = trial & 1, stride = 1 + (trial & 2) / 2;
+        for (int i = 0; i < T * STRIDE * C; i++) x[i] = trial > 39 ? -128 : (int8_t)((r = r * 1103515245 + 12345) >> 16);
+        for (int i = 0; i < C * 16; i++) w[i] = trial > 39 ? 127 : (int8_t)((r = r * 1103515245 + 12345) >> 16) >> trial % 4;
         for (int i = 0; i < 16; i++) bias[i] = (int32_t)((r = r * 1103515245 + 12345) >> 14) - 131072;
-        if (MMRT_C1_TWO(C)) mmrt_c1_two(w2, w);
+        if (MMRT_C1_TWO(C)) mmrt_c1_two(w2, w, C);
         c1_group(y, x, MMRT_C1_TWO(C) ? w2 : w, bias, T, C, (stride - 1) * C, 32, shift, relu, MMRT_C1_TWO(C));
         for (int t = 0; t < T; t++)
             for (int i = 0; i < 16; i++) {
@@ -764,9 +794,6 @@ int mmrt_mean_p4(const int8_t *x, int T, int C, int e_in, int e_out, int8_t *y)
 #ifdef MMRT_P4
 // ---- layers in one pass, TILE_T frames at a time (as mmrt_s3.c does it): what one layer hands to the next stays in fast memory
 #include "esp_heap_caps.h"
-#include "rom/cache.h"
-#include "soc/cache_reg.h"
-#include "soc/soc.h"
 
 #define TILE_C 256
 static int8_t *s_tile[2];                                // one for each core
@@ -787,21 +814,6 @@ typedef struct {
 
 // One layer goes one way, the next one the other way: it begins with what the one before wrote last, and that is still in the cache.
 static int s_back;
-
-// The first-level cache fetches the next group's weights by itself, while the cores are busy with this one. One order serves both cores when they are at the
-// same group. It takes one at a time: whoever finds it busy goes on without.
-static DRAM_ATTR uint32_t s_ordering;
-static DRAM_ATTR volatile uint32_t s_ordered;
-static inline int cache_is_free(void) { return REG_READ(CACHE_L1_DCACHE_PRELOAD_CTRL_REG) & CACHE_L1_DCACHE_PRELOAD_DONE; }
-static inline void ahead(const int8_t *w, size_t n)
-{
-    if (s_ordered == (uint32_t)w || !cache_is_free() || __atomic_exchange_n(&s_ordering, 1, __ATOMIC_ACQUIRE)) return;
-    if (cache_is_free()) {                               // still: the other core did not come first
-        Cache_Start_L1_DCache_Preload((uint32_t)w & ~63u, (n + 63) & ~63u, 0);
-        s_ordered = (uint32_t)w;
-    }
-    __atomic_store_n(&s_ordering, 0, __ATOMIC_RELEASE);
-}
 
 static void pass_frames(void *arg, int t0, int t1)
 {

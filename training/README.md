@@ -139,6 +139,9 @@ Not tried yet. These parts know Thai:
 | `sets.py`, `thai_text.py` | how a set is stored, how Thai is spelled in it |
 | `net.py`, `train.py` | the network, the training |
 | `chip.py` | the network in the numbers of the chip, and the `.mmrt` file |
+| `even.py` | makes the channels of a network equally loud before they are rounded. It computes the same as before, but rounding costs less |
+| `bits.py` | which layers get 8 bits and which 4, for a file of a given size: `train.py --chip 4 --bytes 6200000` |
+| `faster.py`, `thin.py` | make a network that needs less time on the chips: longer frames sooner, fewer layers, fewer channels. Not finished, see [issue 16](https://github.com/laris-co/thai-stt-esp32/issues/16) |
 | `test_chip.py` | compares `chip.py` with the engine's C code, bit by bit: run it when you change one of them |
 | `texts.py`, `lm.py` | sentences, the language model |
 | `hear.py`, `noisy.py`, `silence.py`, `measure.sh` | what a network makes of recordings, of noise and echo, of sounds without speech, and all of it in one go |

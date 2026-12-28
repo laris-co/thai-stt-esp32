@@ -30,7 +30,7 @@ from bits import spread
 from chip import Chip
 from even import even
 from hear import device, load, load_mel, read, wrong
-from net import Net, load_english, padded
+from net import Net, load_english, padded, valid
 from sets import DATA, ENGLISH, RUNS, SR, Set, exam_sentences, rows, units
 
 
@@ -58,7 +58,10 @@ def arguments():
     how.add_argument("--child", help="with --chip: go on with this network instead of a rounded copy of the parent")
     how.add_argument("--parent", help="learn from this network, too. With --chip: instead of from --init")
     how.add_argument("--teach", type=float, default=1.0, help="how much the parent's opinion counts")
-    how.add_argument("--alike", type=float, default=0.0, help="and how much it counts what its blocks say")
+    how.add_argument(
+        "--alike", type=float, default=0.0, help="and how much it counts what its blocks say, less and less"
+    )
+    how.add_argument("--alike-from", type=int, default=1, metavar="BLOCK", help="the first block that counts")
     how.add_argument("--epochs", type=float, default=40, help="how long")
     how.add_argument("--steps", type=int, help="how long, instead of --epochs")
     how.add_argument("--seconds", type=int, default=1000, help="sound in one step; less needs less memory")
@@ -247,30 +250,32 @@ def distance(scores, frames, parent, speaks):
 
 
 class Alike:
-    """What comes out of the blocks of a network and of its parent, wherever both have frames of the same length. The
-    scores say little about how the parent came to them: most of the time they say that nothing new was spoken"""
+    """What comes out of the blocks of a network and of its parent. The scores say little about how the parent came to
+    them: most of the time they say that nothing new was spoken"""
 
-    def __init__(self, net, parent):
-        self.blocks, self.seen, times = [], {}, [1, 1]
-        for i, blocks in enumerate(zip(net.blocks, parent.blocks)):
-            times = [time * block.stride for time, block in zip(times, blocks)]
-            if times[0] == times[1] and net.plan[i].outputs == parent.plan[i].outputs and i > 0:
-                self.blocks.append(i)
-                for who, block in enumerate(blocks):
-                    block.show = lambda y, key=(who, i): self.seen.update({key: y})
+    def __init__(self, net, parent, first=1):
+        """first: the first block that has to be alike. A frame may be as long as several of the parent's"""
+        self.blocks, self.seen, mine, right = {}, {}, 1, 1  # how many frames of 10 ms are in one of the network's
+        for i, (block, other) in enumerate(zip(net.blocks, parent.blocks)):
+            mine, right = mine * block.stride, right * other.stride
+            if i >= first:
+                self.blocks[i] = mine, right, block.who
+                block.show = lambda y, key=(0, i): self.seen.update({key: y})
+                other.show = lambda y, key=(1, i): self.seen.update({key: y})
+        self.longest = mine
 
-    def __call__(self, frames, speaks):
+    def __call__(self, n, speaks):
         """how far apart they are, as a part of what the parent's blocks say: the average of the blocks, summed over the
-        frames of a clip, the average of the clips. Below zero the ReLU makes everything the same"""
+        frames of a clip, the average of the clips. n: frames of 10 ms. Below zero the ReLU makes everything the same"""
         total = 0
-        for i in self.blocks:
-            mine, right = self.seen[0, i].float(), self.seen[1, i].float()
+        for i, (frame, parents, channels) in self.blocks.items():
+            mine, right = self.seen[0, i].float(), self.seen[1, i][:, channels, :: frame // parents].float()
             apart = torch.where(right > 0, mine - right, F.relu(mine)).square().sum(1)
-            inside = torch.arange(mine.shape[2], device=mine.device)[None] < frames[:, None]
+            inside = valid(-(-n // frame), mine.shape[2])[:, 0]
             usual = (F.relu(right).square().sum(1) * inside).sum() / inside.sum()
-            total = total + (apart * inside * speaks[:, None]).sum() / usual
+            total = total + (apart * inside * speaks[:, None]).sum() / usual * frame / self.longest
         self.seen.clear()
-        return total / len(self.blocks) / len(frames)
+        return total / len(self.blocks) / len(n)
 
 
 def begin(a, sets, weights, where, mel, say):
@@ -424,7 +429,7 @@ def main():
         say("parent", exam(parent)[0])
         say("child" if a.child or not a.chip else "rounded only", exam(net)[0])
     average = copy.deepcopy(net).eval()  # of the weights over the last steps: this one is examined and saved
-    alike = Alike(net, parent) if a.alike else None
+    alike = Alike(net, parent, a.alike_from) if a.alike else None
     optimizer = make_optimizer(a, net, where)
     step, best = 0, math.inf
     if os.path.exists(f"{out}/last.pt"):
@@ -453,7 +458,8 @@ def main():
     heard, rested, started, lap, begun = 0.0, 0.0, time.time(), time.time(), step
     net.train()
     while step < total:
-        rate = a.lr * min(1, (step + 1) / a.warm) * (0.5 + 0.5 * math.cos(math.pi * min(1, step / total))) + 1e-6
+        decay = 0.5 + 0.5 * math.cos(math.pi * min(1, step / total))
+        rate = a.lr * min(1, (step + 1) / a.warm) * decay + 1e-6
         for group in optimizer.param_groups:
             group["lr"] = rate * group["factor"]
         epoch, frames, sound, n, pieces, piece_count, chars, char_count = next(batches)
@@ -473,8 +479,8 @@ def main():
             second = distance(scores, scores_n, opinion, (piece_count > 0).to(where))
             both = both + a.teach * second
             if alike:
-                third = alike(scores_n, (piece_count > 0).to(where))
-                second, both = second + third, both + a.alike * third
+                third = alike(n, (piece_count > 0).to(where))
+                second, both = second + third, both + a.alike * decay * third
         if middle is not None:
             third = ctc(middle, middle_n, chars, char_count)
             second, both = second + third, both + 0.3 * third

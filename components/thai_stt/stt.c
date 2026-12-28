@@ -95,7 +95,7 @@ int stt_open(const void *model, size_t size)
 int stt_lm(const void *file, size_t size)
 {
     int e = lm_open(&L, file, size);
-    if (e) L.tab = NULL;
+    if (e) L.file = NULL;
     return e;
 }
 
@@ -137,10 +137,10 @@ static void rests(const int8_t *y, int C, int n, stt_out_t *o)
 }
 
 // the best text for the language model and the scores together
-static int search(const int8_t *y, int C, int n, stt_out_t *o)
+static int search(beam_in_t *in, stt_out_t *o)
 {
     static uint16_t best[256];
-    const int k = beam_run(&L, y, C, n, PIECES, M.tensors[M.hdr->output].exp, STT_WEIGHT, STT_BONUS, best, 256, get, put, &o->sure);
+    const int k = beam_run(&L, in, STT_WEIGHT, STT_BONUS, best, 256, get, put, &o->sure);
     size_t len = 0;
     for (int i = 0; i < k; i++) len = say(o, len, best[i]);
     return k;
@@ -156,14 +156,15 @@ static void step(int i, const mmrt_op_t *op, const int8_t *y, int T, int C)
 }
 #endif
 
-typedef struct { const int8_t *y; int C, n, found; stt_out_t *o; } last_t;
+typedef struct { const int8_t *y; int C, n, found; stt_out_t *o; beam_in_t in; } last_t;
 
 static void last(void *arg, int from, int to)          // 0: what the scores say by themselves, 1: the search. One core for each
 {
     last_t *l = arg;
     for (int i = from; i < to; i++) {
-        if (i) l->found = L.tab && search(l->y, l->C, l->n, l->o) >= 0;
+        if (i) l->found = l->in.frame && search(&l->in, l->o) >= 0;
         else {
+            if (l->in.frame) beam_hear(&l->in);
             rests(l->y, l->C, l->n, l->o);
             uint32_t crc = 0;
             for (int k = 0; k < l->n; k++) crc = esp_rom_crc32_le(crc, (const uint8_t *)l->y + k * l->C, PIECES + 1);
@@ -195,8 +196,9 @@ int stt_feat(const int8_t *q, int T, stt_out_t *o)
     const int C = M.tensors[M.hdr->output].channels;
     int64_t u = esp_timer_get_time();
     o->net_ms = (u - t) / 1000.0f, o->frames = n, o->text[0] = 0;
-    last_t l = {y, C, n, 0, o};
+    last_t l = {y, C, n, 0, o, {y, C, n, PIECES, ldexpf(1, M.tensors[M.hdr->output].exp), L.file ? get(n * sizeof(beam_frame_t)) : NULL, 0}};
     mmrt_split(last, &l, 2);
+    put(l.in.frame);
     if (!l.found) loudest(y, C, n, o);
     o->text_ms = (esp_timer_get_time() - u) / 1000.0f;
     put(M.buf[M.hdr->output]), M.buf[M.hdr->output] = NULL;                  // the engine would keep it until the next sentence

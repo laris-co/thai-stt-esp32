@@ -90,7 +90,8 @@ void ThaiStt::setup() {
   const esp_partition_t *p = in_flash("words");
   const void *lm = nullptr;
   esp_partition_mmap_handle_t h;
-  if (!p || esp_partition_mmap(p, 0, p->size, ESP_PARTITION_MMAP_DATA, &lm, &h) != ESP_OK || stt_lm(lm, p->size)) ESP_LOGW(TAG, "no language model in the flash, going on without it");
+  if (!p || esp_partition_mmap(p, 0, p->size, ESP_PARTITION_MMAP_DATA, &lm, &h) != ESP_OK) ESP_LOGW(TAG, "no place for a language model in the flash, going on without it");
+  else if (stt_lm(lm, p->size)) ESP_LOGE(TAG, "the flash has no language model for this firmware, going on without it: more mistakes. Flash the board over USB once, that writes it, too");
 #endif
   if (mmrt_s3_init() || !s_pcm || !s_ring || !this->model_ || room < 0 ||
       xTaskCreatePinnedToCore([](void *me) { ((ThaiStt *) me)->task_(); }, "thai_stt", 12 * 1024, this, 1, &s_task, 1) != pdPASS) {

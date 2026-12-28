@@ -3,7 +3,7 @@
 | File | What | Size |
 |---|---|---|
 | `thai-stt.mmrt` | the network: 80 sound features every 10 ms in, one of 512 Thai word pieces (or nothing) every 80 ms out | 6.2 MB |
-| `thai-stt.lm` | the language model: how often one word piece follows the last four | 4.3 MB |
+| `thai-stt.lm` | the language model: how often one word piece follows the last four | 3.9 MB |
 
 - **Network**: Citrinet-256, 9.8 million weights in 16 levels per row (4 bits), computed with 8-bit numbers. It started from NVIDIA's English weights and learned Thai from about 800
   hours of open recordings: Porjai, Common Voice, FLEURS. Format: MMRT, version 2.

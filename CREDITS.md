@@ -20,7 +20,7 @@ Checked at the sources on 27 December 2026. This says what the licences ask for 
 | `test/speech/`: five sentences | [Common Voice](https://commonvoice.mozilla.org) 22, Thai, test set. Please do not try to find out who speaks | CC0 1.0 |
 
 Ideas of others in our code: GPTQ for the rounding (Frantar and others, 2022; to use it here was BabyTalk's idea), Kneser-Ney for the language model (after Chen and Goodman, and
-Siivola and others), SpecAugment in the training. The hash in `beam.c` and `lm.py` is the last step of [splitmix64](https://prng.di.unimi.it/splitmix64.c) (Sebastiano Vigna, public domain).
+Siivola and others), SpecAugment in the training. The hash in `beam.c` is the last step of [splitmix64](https://prng.di.unimi.it/splitmix64.c) (Sebastiano Vigna, public domain).
 
 ## What the models have learned from
 

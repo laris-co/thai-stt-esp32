@@ -71,12 +71,12 @@ int mmrt_p4_pw_tail(const int8_t *x, int C, int stride, const int8_t *w, const i
 // 1x1 convs / matmuls a 16-output group at a time from the packed [C][16] layout (the P4's vector unit; MMRT_C1 on the PC: the same
 // arithmetic in C). x, w, y and bias 16-byte aligned, C a multiple of 16, 0 <= shift <= 13. bias: N int32 with the rounding
 // 2^(shift - 1) already added.
-// How the group kernels want the weights of a group of 16 outputs. With 256 inputs, as nearly every layer has them: in two streams, the rows of the even
-// inputs, and from MMRT_C1_APART on those of the odd ones (see mmrt_p4_c1_two for why). Else: row after row, [C][16].
-#define MMRT_C1_APART (128 * 16 + 128)
-#define MMRT_C1_TWO(C) ((C) == 256)
-#define MMRT_C1_GROUP(C) (MMRT_C1_TWO(C) ? MMRT_C1_APART + 128 * 16 : (size_t)(C) * 16)
-void mmrt_c1_two(int8_t *to, const int8_t *rows);   // the 256 rows of a group into two streams
+// How the group kernels want the weights of a group of 16 outputs. With 64, 96, ... 256 inputs, as nearly every layer has them, and with 384, 512, 640 ...:
+// in two streams, the rows of the even inputs, and from MMRT_C1_APART on those of the odd ones (see mmrt_p4_c1_two for why). Else: row after row, [C][16].
+#define MMRT_C1_APART(C) ((size_t)(C) * 8 + 128)
+#define MMRT_C1_TWO(C) ((C) > 256 ? (C) % 128 == 0 : (C) % 32 == 0 && (C) >= 64)
+#define MMRT_C1_GROUP(C) (MMRT_C1_TWO(C) ? MMRT_C1_APART(C) + (size_t)(C) * 8 : (size_t)(C) * 16)
+void mmrt_c1_two(int8_t *to, const int8_t *rows, int C);   // the C rows of a group into two streams
 void mmrt_conv1x1_c1(const int8_t *x, int C, const int8_t *w, const int32_t *bias, int N, int stride,
                      int shift, int relu, int8_t *y, int T_out);
 void mmrt_c1_matmul_group(const int8_t *x, int T, int C, const int8_t *w, int shift, int relu, int8_t *y, int y_stride);

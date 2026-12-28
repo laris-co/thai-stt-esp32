@@ -3,7 +3,8 @@
 test_chip.py [sound.wav ...]      16 kHz, mono; without a name the sentences in test/speech
 
 It takes the English network, rounded to 8 and to 4 bits: only numbers count here, not the text. Then again in another
-shape: longer frames sooner, short kernels, fewer layers, blocks without their volume knob or their shortcut.
+shape: longer frames sooner, short kernels, fewer layers and channels, blocks without their volume knob or their
+shortcut.
 """
 
 import glob
@@ -19,6 +20,7 @@ from chip import Chip, engine
 from even import even
 from net import Mel, english, sooner, tighter, volumes, without
 from sets import ENGLISH, HERE, SR
+from thin import thin
 
 
 def compare(net, bits, files, clips, run):
@@ -70,6 +72,7 @@ def main():
     quick = tighter(quick, [min(shape.kernel, 13) for shape in quick.plan])
     gone = {3: (0, 2), 4: ("knob",), 5: ("shortcut", 1), 9: (0, 1, 2, 3), 10: ("knob", "shortcut", 1), 12: ("knob", 2)}
     quick = without(quick, gone, volumes(quick, clips)).eval()
+    quick = thin(quick, clips, {0: 224, 1: 192, 3: 128, 6: 96, 9: 64, 13: 160, 21: 240})
     different = sum(compare(shape, bits, files, clips, run) for shape in (net, quick) for bits in (8, 4))
     sys.exit(different > 0)
 

@@ -107,7 +107,8 @@ static bool load() {
   static bool open = false;                                  // once is enough: what the network has unpacked of its weights stays for the next try
   if (!open && !(open = !stt_open(s_model, size))) return s_problem = "not a model for this firmware", false;
   const esp_partition_t *p = in_flash("words");
-  if (!p || esp_partition_read(p, 0, s_words, s_words_room) != ESP_OK || stt_lm(s_words, s_words_room)) ESP_LOGW(TAG, "no language model in the flash, going on without it");
+  if (!p || esp_partition_read(p, 0, s_words, s_words_room) != ESP_OK) ESP_LOGW(TAG, "no place for a language model in the flash, going on without it");
+  else if (stt_lm(s_words, s_words_room)) ESP_LOGE(TAG, "the flash has no language model for this firmware, going on without it: more mistakes. Flash the board over USB once, that writes it, too");
   // a second of silence: the first run unpacks the weights and tries the vector unit out, better now than when somebody has spoken
   memset(s_pcm, 0, RATE * 2);
   if (stt_pcm(s_pcm, RATE, &s_out)) return s_problem = "no memory", false;

@@ -106,14 +106,14 @@ mmrt_s3_conv1x1_row:
 
 // void mmrt_s3_c1_beat(int8_t *y, const int8_t *x, const mmrt_s3_c1b_t *a)
 //
-// The same for frames of 256 inputs, about 7 % faster (the rounding is already in the bias, a group's last two multiplications load the first weights of the
+// The same for frames of 32 * n inputs, n from 2 to 8, about 7 % faster (the rounding is already in the bias, a group's last two multiplications load the first weights of the
 // next one, nothing is decided inside), and out of two streams of weights that lie in two different 64 KB blocks of the SRAM, for both cores at the same time.
 // In every block only one core can read in one cycle. Here a core changes the block with every load: one cycle this one, one cycle that one. If the cores
 // meet in a block, one of them waits a single cycle, and from then on each reads where the other one is not. 16 inputs take 17 loads, their weights and the
 // sound (which lies in a third block), so the sound takes the place now of the one stream and now of the other: that way the beat holds.
-// With k = (input - 2) mod 32, stream a has the rows with k even below 15 and with k odd from 15 to 30, stream b the others: 128 of 256 each.
+// With k = (input - 2) mod 32, stream a has the rows with k even below 15 and with k odd from 15 to 30, stream b the others: half of them each.
 //   a: bias_q (never NULL; 2^(shift-1) added), groups, shift, floor (0 for relu, else 0x80808080), frames, x_step (bytes from one frame's inputs to the
-//      next's), y_step (from the end of one frame's output to the start of the next), stream a, stream b
+//      next's), y_step (from the end of one frame's output to the start of the next), stream a, stream b, n - 1
 // Reads 32 bytes past stream b and 64 past the bias.
     .macro BIAS                 // of the next group
     ee.ld.qacc_l.l.128.ip a6, 16
@@ -168,7 +168,7 @@ mmrt_s3_c1_beat:
     ee.movi.32.q q6, a6, 1
     ee.movi.32.q q6, a6, 2
     ee.movi.32.q q6, a6, 3
-    movi    a13, 7
+    l32i    a13, a4, 36         // n - 1
 .Lcb_frame:
     l32i    a5, a4, 28          // stream a
     l32i    a11, a4, 32         // stream b

@@ -27,71 +27,52 @@ import numpy as np
 import torch
 
 from hear import device, load, load_mel
-from net import PLAN, Norm, padded, sooner, tighter, volumes, without
+from net import PLAN, padded, settle, sooner, tighter, volumes, without
 from sets import HERE, RUNS, Set
+from thin import look, thin, thinner
 from train import Batches, Exam, blank, ctc, plan, table
 
-# Milliseconds, measured with bench/ on 28 December 2026, for f frames in a layer whose kernel has K taps:
-#   a depthwise convolution with its 1x1 convolution   a + f * (b + c * K)
-#   the 1x1 convolution of a shortcut, and the sum     d + f * e
-#   the two layers of a volume knob, and what the next convolution takes longer as its weights come late   g
+# Milliseconds, fitted to every layer of two networks as bench/ measured them on 28 December 2026. For f frames, a kernel of
+# K taps, i inputs and o outputs, w = i * o / 65536 (256 of each: 1):
+#   a depthwise convolution with its 1x1 convolution   a + b * w + f * (c * w + d * K * i / 256)
+#   the 1x1 convolution of a shortcut, and the sum     e + g * w + f * h * w
+#   the small layers of a volume knob                  k
+#   the output layer for 58 frames and 640 inputs, with the small layers before it   last
 CHIPS = {
-    "ESP32-S3": dict(a=0.311, b=0.01142, c=0.000165, d=0.279, e=0.01234, g=0.59),
-    "ESP32-P4": dict(a=0.187, b=0.00864, c=0.000041, d=0.152, e=0.00905, g=0.33),
+    "ESP32-S3": dict(a=0.103, b=0.114, c=0.01204, d=0.00014, e=0.106, g=0.135, h=0.01321, k=0.25, last=6.0),
+    "ESP32-P4": dict(a=0.059, b=0.120, c=0.00821, d=0.00005, e=-0.028, g=0.213, h=0.0088, k=0.24, last=4.0),
 }
 SOUND = 460  # frames of 10 ms: a sentence of 4.6 s
 
 # Our quick network. "cut" has chosen what goes
-REPEATS, KNOBS = "1 5 5 5 5 5 5 5 5 1 2 5 5 5 2 2 1 2 2 2 5 5 1", "1 2 3 4 5 6 8 12 22"
+REPEATS, KNOBS = "1 5 5 5 5 5 5 5 5 1 2 5 5 5 2 2 1 2 2 2 5 5 1", "1 2 3 4 6 8 12 22"
+CHANNELS = "256 224 192 224 224 192 224 192 256 192 224 256 256 224 192 224 224 224 224 256 256 256 640"
 
 
-def milliseconds(net_plan, chip, sound=SOUND):
+def milliseconds(net_plan, chip):
     """-> [(milliseconds of every convolution of a block, of its knob and its shortcut together)] for all blocks"""
-    t, frames, inputs, out = CHIPS[chip], sound, 80, []
+    t, frames, inputs, out = CHIPS[chip], SOUND, 80, []
     for shape in net_plan:
-        pairs = []
+        pairs, first = [], inputs
         for j in range(shape.repeats):
             frames /= shape.step(j)
-            step = t["b"] * inputs * shape.outputs / 65536 + t["c"] * shape.kernel * inputs / 256
-            pairs.append(t["a"] + frames * step)
+            w = inputs * shape.outputs / 65536
+            pairs.append(t["a"] + t["b"] * w + frames * (t["c"] * w + t["d"] * shape.kernel * inputs / 256))
             inputs = shape.outputs
-        end = shape.knob * t["g"] + shape.shortcut * (t["d"] + frames * t["e"])
-        out.append((pairs, end))
+        w = first * shape.outputs / 65536
+        out.append((pairs, shape.knob * t["k"] + shape.shortcut * (t["e"] + t["g"] * w + frames * t["h"] * w)))
     return out
 
 
-def whole(net_plan, chip, sound=SOUND):
+def whole(net_plan, chip):
     """the time of the network with its output layer"""
-    parts = milliseconds(net_plan, chip, sound)
-    frames = sound / np.prod([abs(shape.stride) for shape in net_plan])
-    t = CHIPS[chip]
-    slower = 1.6  # the weights of the output layer are too many for the fast memory
-    output = 2 * t["a"] + frames * t["b"] * net_plan[-1].outputs * 528 / 65536 * slower
-    return sum(sum(pairs) + end for pairs, end in parts) + output
+    parts = milliseconds(net_plan, chip)
+    return sum(sum(pairs) + end for pairs, end in parts) + CHIPS[chip]["last"] * net_plan[-1].outputs / 640
 
 
 def part_of(net_plan, full=PLAN):
     """how long a network takes, as a part of the time of the full one, on average over the chips"""
     return float(np.mean([whole(net_plan, chip) / whole(full, chip) for chip in CHIPS]))
-
-
-@torch.no_grad()
-def settle(net, batches):
-    """gives the batch norms new averages: the old ones are wrong as soon as a layer in front is missing. The batches
-    have to be like those of the training, with noise, echo and blanked parts: with clean speech a good network gets
-    worse by this (5.6 letters wrong per 100 become 6.3)"""
-    norms = [m for m in net.modules() if isinstance(m, Norm)]
-    usual = [norm.momentum for norm in norms]
-    net.eval()
-    for i, (x, n) in enumerate(batches):
-        for norm in norms:
-            norm.train()
-            norm.momentum = 1 / (i + 1)
-        with torch.autocast(x.device.type, dtype=torch.bfloat16):
-            net(x, n)
-    for norm, momentum in zip(norms, usual):
-        norm.momentum = momentum
-    return net.eval()
 
 
 class Judge:
@@ -163,6 +144,7 @@ def begin(a):
         assert shape.step(0) == 1 or 0 not in gone[i], f"block {i} needs its first convolution, for longer frames"
     speech = some_speech(mel, where)
     net = settle(without(settle(net, speech), gone, volumes(net, speech)).to(where), speech)
+    net = thin(net, speech, dict(enumerate(map(int, a.channels.split()))), print)
     os.makedirs(f"{RUNS}/{a.name}", exist_ok=True)
     torch.save({"net": net.state_dict()}, f"{RUNS}/{a.name}/start.pt")
     print(f"{RUNS}/{a.name}/start.pt: {parts_of(net.plan)}, {100 * part_of(net.plan):.0f}% of the time")
@@ -179,18 +161,25 @@ def cut(a, more):
         if max(shape.kernel for shape in net.plan) > a.taps:
             net = tighter(net, [min(shape.kernel, a.taps) for shape in net.plan])
         time, exact = part_of(net.plan), judge(settle(net, speech))
-        shapes = " ".join(f"{shape.repeats}{'k' * shape.knob}{'s' * shape.shortcut}" for shape in net.plan)
+        shapes = " ".join(
+            f"{shape.repeats}x{shape.outputs}{'k' * shape.knob}{'s' * shape.shortcut}" for shape in net.plan
+        )
         print(f"{100 * time:.1f}% of the time, {parts_of(net.plan)}: {shapes}  loss {exact:.3f}", flush=True)
         history.append({"file": now, "time": time, "loss": exact, "plan": net.plan})
         json.dump(history, open(f"{RUNS}/{a.name}.json", "w"), indent=1)
         if time <= a.until:
             break
-        best, knobs = {}, volumes(net, speech)
+        best, knobs, seen = {}, volumes(net, speech), look(net, speech)
         for i, shape in enumerate(net.plan):
             candidates = [j for j in range(shape.repeats - 1) if shape.step(j) == 1 and shape.repeats > a.least]
-            candidates += [part for part in ("knob", "shortcut") if getattr(shape, part) and 0 < i < len(net.plan) - 1]
+            if 0 < i < len(net.plan) - 1:
+                candidates += [part for part in ("knob", "shortcut") if getattr(shape, part)]
+                candidates += ["channels"] if shape.outputs - 32 >= a.narrowest else []
             for part in candidates:
-                short = without(net, {i: (part,)}, knobs).to(where)
+                if part == "channels":
+                    short = thinner(net, seen, i, shape.outputs - 32)[0]
+                else:
+                    short = without(net, {i: (part,)}, knobs).to(where)
                 saves = 100 * (time - part_of(short.plan))  # per cent of the time of the full network
                 price = (judge(settle(short, speech)) - exact) / saves
                 if i not in best or price < best[i][0]:
@@ -199,7 +188,9 @@ def cut(a, more):
         prices = [f"{i}.{part}:{price:.2f}" for i, (price, part) in sorted(best.items())]
         print("  loss for 1% of the time:", *prices, flush=True)
         print("  gone: " + " ".join(f"{i}.{best[i][1]}" for i in go), flush=True)
-        short = without(net, {i: (best[i][1],) for i in go}, knobs)
+        fewer = {i: net.plan[i].outputs - 32 for i in go if best[i][1] == "channels"}
+        short = without(net, {i: (best[i][1],) for i in go if i not in fewer}, knobs).to(where)
+        short = thin(settle(short, speech), speech, fewer)
         run = f"{a.name}-{1000 * part_of(short.plan):.0f}"
         os.makedirs(f"{RUNS}/{run}", exist_ok=True)
         start = f"{RUNS}/{run}/start.pt"
@@ -228,6 +219,7 @@ def main():
     q.add_argument("--taps", type=int, default=13, help="no kernel stays longer than this")
     q.add_argument("--repeats", default=REPEATS, help="convolutions that a block keeps: the first ones and the last")
     q.add_argument("--knobs", default=KNOBS, help="blocks that keep their volume knob")
+    q.add_argument("--channels", default=CHANNELS, help="channels of every block: multiples of 32")
     q.add_argument("--exam", default="cv_dev:400,fleurs_dev:200")
     q = todo.add_parser("cut")
     q.add_argument("name")
@@ -237,6 +229,7 @@ def main():
     q.add_argument("--taps", type=int, default=99, help="no kernel stays longer than this")
     q.add_argument("--at-once", type=int, default=6, help="parts that go in one round, at most one of a block")
     q.add_argument("--least", type=int, default=1, help="so many convolutions stay in every block")
+    q.add_argument("--narrowest", type=int, default=160, help="so many channels stay in every block")
     q.add_argument("--steps", type=int, default=600, help="of training after every round")
     q.add_argument("--exam", default="cv_dev:400,fleurs_dev:200", help="decides what goes")
     a, more = p.parse_known_args()  # all other switches are for train.py

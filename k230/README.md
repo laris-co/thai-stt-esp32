@@ -69,7 +69,7 @@ linux/linux.sh                                  # after ./tools.sh ./build.sh. L
 - One core for eight: some 60,000 to 70,000 times in a run of the script the kernel took it away from a program in the middle of its work. In a trace, 96 % of the timer's
   interrupts in our program hit the functions with the vector loops. As a counter-test, a copy of the kernel that does not bring the vector registers back: none
   of eight was right and two of them crashed, while plain C stayed right. With the maker's kernel all eight were right.
-- Memory: 12.0 MB at most in plain C, 22.5 MB with vectors. In both, 10.5 MB are the two files of the model, which several programs at once share.
+- Memory: 12.0 MB at most in plain C, 22.5 MB with vectors. In both, 10.1 MB are the two files of the model, which several programs at once share.
 - The maker's shell and Python use vectors themselves: they do not run on the small core.
 - **What this does not show:** any time. The board's own start: QEMU brings its own OpenSBI, and the maker's U-Boot stops in it. The vectors in QEMU's `k230`:
   that has no big core, so they ran in `virt`, whose devices are not the K230's. The KPU, a microphone, Wi-Fi. And no board has tried it.

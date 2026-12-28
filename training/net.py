@@ -102,11 +102,13 @@ class Block(nn.Module):
         self.convs = nn.ModuleList(
             Sep(outputs if j else inputs, outputs, kernel, shape.step(j)) for j in range(repeats)
         )
-        self.se1 = nn.Linear(outputs, outputs // 8, bias=False) if knob else None
-        self.se2 = nn.Linear(outputs // 8, outputs, bias=False) if knob else None
+        inner = -(-outputs // 128) * 16  # an eighth, and always whole groups of 16: 32 for 160 to 256 channels
+        self.se1 = nn.Linear(outputs, inner, bias=False) if knob else None
+        self.se2 = nn.Linear(inner, outputs, bias=False) if knob else None
         self.res = nn.Conv1d(inputs, outputs, 1, bias=False) if shortcut else None
         self.rbn = Norm(outputs, eps=1e-3, momentum=0.1) if shortcut else None
         self.show = None  # a function that wants to see what comes out, before the ReLU
+        self.register_buffer("who", torch.arange(outputs))  # which channels of the whole network these once were
 
     def volume(self, y, mask, n):
         """how loud every channel of a clip has to be: [batch, channels]"""
@@ -171,7 +173,8 @@ def plan_of(weights):
 def restore(weights):
     """a Net out of its saved weights"""
     plan = plan_of(weights)
-    weights = {"strides": torch.tensor([shape.stride for shape in plan]), **weights}
+    channels = {f"blocks.{i}.who": torch.arange(shape.outputs) for i, shape in enumerate(plan)}
+    weights = {"strides": torch.tensor([shape.stride for shape in plan]), **channels, **weights}
     chars = len(weights["mid_out.bias"]) - 1 if "mid_out.bias" in weights else 0
     with torch.random.fork_rng(devices=[]):  # a new Net draws random weights: that must not change a training
         net = Net(len(weights["out.bias"]) - 1, chars, plan)
@@ -229,6 +232,25 @@ def volumes(net, speech):
     return {i: torch.sigmoid(torch.cat(y)).mean(0) for i, y in seen.items()}
 
 
+@torch.no_grad()
+def settle(net, batches):
+    """gives the batch norms new averages: the old ones are wrong as soon as a layer in front is missing. The batches
+    have to be like those of the training, with noise, echo and blanked parts: with clean speech a good network gets
+    worse by this (5.6 letters wrong per 100 become 6.3)"""
+    norms = [m for m in net.modules() if isinstance(m, Norm)]
+    usual = [norm.momentum for norm in norms]
+    net.eval()
+    for i, (x, n) in enumerate(batches):
+        for norm in norms:
+            norm.train()
+            norm.momentum = 1 / (i + 1)
+        with torch.autocast(x.device.type, dtype=torch.bfloat16):
+            net(x, n)
+    for norm, momentum in zip(norms, usual):
+        norm.momentum = momentum
+    return net.eval()
+
+
 def coarser(kernel, times):
     """a depthwise kernel [channels, 1, taps] for sound with so many times fewer frames. What it did to the frames that
     are missing goes to their neighbours, the nearer one gets more of it"""
@@ -278,33 +300,6 @@ def tighter(net, taps):
     return short.to(net.out.weight.device)
 
 
-def narrower(net, outputs, speech):
-    """a copy of the network whose last block, the wide one, has fewer channels: those that tell the output layer most.
-    speech: batches of features and their frames"""
-    last, heard = net.blocks[-1], []
-    keep = net.out.register_forward_pre_hook(lambda _, x: heard.append(x[0].float().pow(2).sum((0, 2))))
-    with torch.no_grad():
-        for x, n in speech:
-            net(x, n)
-    keep.remove()
-    strength = sum(heard) * net.out.weight[:, :, 0].pow(2).sum(0)
-    best = strength.argsort(descending=True)[:outputs].sort()[0]
-    inner = last.se1.weight.norm(dim=1) * last.se2.weight.norm(dim=0)
-    inner = inner.argsort(descending=True)[: outputs // 8].sort()[0]
-    plan = net.plan[:-1] + [net.plan[-1]._replace(outputs=outputs)]
-    small = Net(net.out.out_channels - 1, net.mid_out.out_channels - 1 if net.mid_out else 0, plan, net.middle)
-    weights, block, final = net.state_dict(), f"blocks.{len(plan) - 1}", len(last.convs) - 1
-    for name in (f"{block}.convs.{final}.pw.weight", f"{block}.se2.weight"):
-        weights[name] = weights[name][best]
-    for name in ("weight", "bias", "running_mean", "running_var"):
-        weights[f"{block}.convs.{final}.bn.{name}"] = weights[f"{block}.convs.{final}.bn.{name}"][best]
-    weights[f"{block}.se1.weight"] = weights[f"{block}.se1.weight"][inner][:, best]
-    weights[f"{block}.se2.weight"] = weights[f"{block}.se2.weight"][:, inner]
-    weights["out.weight"] = weights["out.weight"][:, best]
-    small.load_state_dict(weights)
-    return small.to(net.out.weight.device)
-
-
 def load_english(net, checkpoint):
     """puts NVIDIA's weights into all layers but the two outputs, which stay new  -> everything in NVIDIA's file"""
     theirs, ours, used = torch.load(checkpoint, map_location="cpu", weights_only=True), {}, set()
@@ -333,7 +328,8 @@ def load_english(net, checkpoint):
     assert not left, f"nobody takes these weights: {left[:5]}"
     result = net.load_state_dict(ours, strict=False)
     new = ("out.", "mid_out.", "strides")
-    assert not result.unexpected_keys and all(name.startswith(new) for name in result.missing_keys), result
+    missing = [name for name in result.missing_keys if not name.startswith(new) and not name.endswith(".who")]
+    assert not result.unexpected_keys and not missing, result
     return theirs
 
 

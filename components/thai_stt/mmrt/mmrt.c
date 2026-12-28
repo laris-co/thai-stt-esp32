@@ -23,6 +23,12 @@
 #else
 #define LIST(n, each) calloc((n), (each))
 #endif
+#ifdef MMRT_S3
+#include "esp_memory_utils.h"
+#define GIVES_AWAY(p) esp_ptr_internal(p)
+#else
+#define GIVES_AWAY(p) 0
+#endif
 #ifdef MMRT_P4
 // The P4's vector unit can't load from its low-power RTC RAM, which ESP-IDF counts as internal
 // heap: buffers there take the portable path, and the kept weight rows go to PSRAM.
@@ -178,14 +184,14 @@ static int op_c1(mmrt_model_t *m, int i, const int8_t **wc, const int32_t **bias
         int8_t *d = (int8_t *)ROWS_ALLOC(dec + N * sizeof(int32_t));
         if (!d) return 0;
         if (dec && MMRT_C1_TWO(C)) {
-            int8_t *rows = (int8_t *)ROWS_ALLOC(256 * 16);
+            int8_t *rows = (int8_t *)ROWS_ALLOC((size_t)C * 16);
             if (!rows) {
                 free(d);
                 return 0;
             }
             for (int g = 0; g < N / 16; g++) {
                 mmrt_wload(rows, w, op->wfmt, C, g, 1);
-                mmrt_c1_two(d + g * gb, rows);
+                mmrt_c1_two(d + g * gb, rows, C);
             }
             free(rows);
         } else if (dec) {
@@ -340,7 +346,7 @@ static int pass_pw_tail(mmrt_model_t *m, int i, const int8_t *a, const int8_t *s
     return mmrt_s3_pw_tail(m->at[p->in0], m->tensors[p->in0].channels, p->stride, op_weights(m, i), p->wfmt, op_bias(m, p),
                            m->tensors[p->out].channels, p->shift, p->relu, a, s, shift, T, y);
 }
-static int pass_sums(int T, int N) { return N <= 256 && T * 128 < 1 << 19; }
+static int pass_sums(int T, int N) { return N <= 640 && T * 128 < 1 << 19; }
 #define pass_mean mmrt_s3_mean_of_sums
 #else
 static int pass_dw_pw(mmrt_model_t *m, int i, int8_t *y, int gap, int T, int sums)
@@ -435,19 +441,21 @@ static const int8_t *layer_weights(const mmrt_model_t *m, int i, size_t *n)
     return w;
 }
 
-// Tells the cache what comes next: the weights of the first big 1x1 layer from place p on
+// Tells the cache what comes next: the weights of the first big 1x1 layer from place p on, and those of the small ones before it (a volume knob), which lie
+// in front of them in the file
 static void look_ahead(const mmrt_model_t *m, int p, int n_ops)
 {
+    const int8_t *from = NULL, *to = NULL;
     for (; p < n_ops; p++) {
         const int i = op_at(m, p);
         if (m->ops[i].kind != MMRT_CONV1X1) continue;
         size_t n;
         const int8_t *w = layer_weights(m, i, &n);
-        if (n < 16 * 1024) continue;
-        mmrt_s3_ahead(w, n);
-        return;
+        if (!from || w < to || w - to > 1024) from = w;
+        to = w + n;
+        if (n >= 16 * 1024) break;
     }
-    mmrt_s3_ahead(NULL, 0);
+    mmrt_s3_ahead(from, to - from);
 }
 #else
 static void look_ahead(const mmrt_model_t *m, int p, int n_ops) { (void)m, (void)p, (void)n_ops; }  // (the P4 does it group by group: mmrt_port.c)
@@ -494,8 +502,10 @@ const int8_t *mmrt_run(mmrt_model_t *m, const int8_t *input, int T_in, int *T_ou
                          (first->kind == MMRT_MUL && first->in1 == op->out))) span = 0;
             if (span) {
                 const int T = m->T[first->in0], C = m->tensors[first->in0].channels;
-                // in place, where nobody else wants what goes in: one buffer less to fetch and to write back
-                const int same = last[first->in0] < p + join + span && first->in0 != h->input;
+                // In place, where nobody else wants what goes in: one buffer less to fetch and to write back. But the S3's fast memory has room for one of
+                // these buffers, and the layers of a block, which work in it again and again, need it most. So a block that had it gives it to the next one:
+                // its result, which that one reads at its beginning and once more at its end, goes elsewhere.
+                const int same = last[first->in0] < p + join + span && first->in0 != h->input && !(GIVES_AWAY(m->at[first->in0]) && last[out] > p + join + span);
                 int8_t *mem = same ? m->buf[first->in0] : (int8_t *)alloc((size_t)T * C), *y = same ? m->at[first->in0] : mem;
                 if (!mem) {
                     free(last);
