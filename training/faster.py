@@ -39,8 +39,8 @@ from train import Batches, Exam, blank, ctc, plan, table
 #   the small layers of a volume knob                  k
 #   the output layer for 58 frames and 640 inputs, with the small layers before it   last
 CHIPS = {
-    "ESP32-S3": dict(a=0.103, b=0.114, c=0.01204, d=0.00014, e=0.106, g=0.135, h=0.01321, k=0.25, last=6.0),
-    "ESP32-P4": dict(a=0.059, b=0.120, c=0.00821, d=0.00005, e=-0.028, g=0.213, h=0.0088, k=0.24, last=4.0),
+    "ESP32-S3": dict(a=0.017, b=0.159, c=0.01131, d=0.00015, e=-0.058, g=0.272, h=0.01257, k=0.31, last=5.4),
+    "ESP32-P4": dict(a=0.013, b=0.014, c=0.00709, d=0.00005, e=0.000, g=0.015, h=0.00767, k=0.10, last=2.3),
 }
 SOUND = 460  # frames of 10 ms: a sentence of 4.6 s
 

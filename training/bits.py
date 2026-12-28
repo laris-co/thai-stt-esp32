@@ -51,7 +51,8 @@ def spread(net, speech, clips, limit, say=print):
         return total / frames
 
     whole = Chip(net, bits=8).to(speech[0][0].device)
-    even(whole, speech, say)
+    with torch.enable_grad():  # it goes downhill to find its scales
+        even(whole, speech, say)
     biases = {name: bias.detach().clone() for name, bias in whole.b.items()}
     whole.calibrate(speech)
     exact = apart(whole)

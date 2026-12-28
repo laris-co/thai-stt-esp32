@@ -173,61 +173,35 @@ static void conv1x1_nc_frames(const int8_t *x, int C, const int8_t *w_nc, const 
 }
 
 #ifdef MMRT_P4
-// ---- both cores: a helper task on core 0 takes the first half of the frames, the caller the
-// second (as MMRT's S3 kernels split their work, mmrt_s3.c run_parts); each writes its own
-// rows of the output, so the result is the same as one core's
-#include "freertos/FreeRTOS.h"
-#include "freertos/semphr.h"
-#include "freertos/task.h"
-
-// the second core's helper: near the top, unless speech is to yield to the VM (a screen board:
-// CONFIG_BABYTALK_YIELD -- the AtomVM schedulers' priority, taking turns with them)
-#ifdef CONFIG_BABYTALK_YIELD
-#define MMRT_HELPER_PRIORITY 1
-#else
-#define MMRT_HELPER_PRIORITY (configMAX_PRIORITIES - 2)
-#endif
+// ---- both cores: core 0 takes the first half of the frames, the caller the second; each writes its own rows of the output, so the result is the same as one
+// core's
+#include "mmrt_two.h"
 
 typedef void (*part_fn)(void *arg, int t0, int t1);
-static part_fn s_fn;
-static void *s_arg;
-static int s_t0, s_t1;
-static SemaphoreHandle_t s_go, s_done;
+typedef struct {
+    part_fn fn;
+    void *arg;
+    int T;
+} split_t;
 
-static void helper(void *unused)
+static void split_part(void *arg, int part)
 {
-    (void)unused;
-    for (;;) {
-        xSemaphoreTake(s_go, portMAX_DELAY);
-        s_fn(s_arg, s_t0, s_t1);
-        xSemaphoreGive(s_done);
-    }
+    const split_t *s = (const split_t *)arg;
+    s->fn(s->arg, part ? s->T / 2 : 0, part ? s->T : s->T / 2);
 }
 
 // fn over frames [0, T): half on each core (one after the other on this one if the helper can't start; all at once if T < 2)
 static void split_frames(part_fn fn, void *arg, int T)
 {
-    if (!s_go && T >= 2) {
-        s_go = xSemaphoreCreateBinary();
-        s_done = xSemaphoreCreateBinary();
-        if (!s_go || !s_done || xTaskCreatePinnedToCore(helper, "mmrt_w0", 4096, NULL, MMRT_HELPER_PRIORITY, NULL, 0) != pdPASS) {
-            if (s_go) vSemaphoreDelete(s_go);
-            if (s_done) vSemaphoreDelete(s_done);
-            s_go = s_done = NULL;                    // the next layer tries again
-        }
+    split_t s = {fn, arg, T};
+    if (T < 2) {
+        fn(arg, 0, T);
+    } else if (xPortGetCoreID() == 0 || !helper_there()) {
+        split_part(&s, 0);
+        split_part(&s, 1);
+    } else {
+        together(split_part, &s);
     }
-    if (!s_go || T < 2 || xPortGetCoreID() == 0) {
-        if (T > 1) fn(arg, 0, T / 2);
-        fn(arg, T > 1 ? T / 2 : 0, T);
-        return;
-    }
-    s_fn = fn;
-    s_arg = arg;
-    s_t0 = 0;
-    s_t1 = T / 2;
-    xSemaphoreGive(s_go);
-    fn(arg, T / 2, T);
-    xSemaphoreTake(s_done, portMAX_DELAY);
 }
 
 typedef struct {
@@ -274,10 +248,19 @@ typedef struct {
     int nk, C, groups, K16, shift, frames, x_step;
     uint32_t floor;
     int32_t round[16];
+    uint8_t half[16];
 } __attribute__((aligned(16))) mmrt_p4_dw_t;
+typedef void (*mmrt_p4_dw_fn)(int8_t *y, const int8_t *x, const int8_t *w, const mmrt_p4_dw_t *a);
 void mmrt_p4_dw_odd(int8_t *y, const int8_t *x, const int8_t *w, const mmrt_p4_dw_t *a);
 void mmrt_p4_dw_even(int8_t *y, const int8_t *x, const int8_t *w, const mmrt_p4_dw_t *a);
 #define DW_TAPS 41                                   // the most that they take
+#define DW_K(X) X(5) X(7) X(9) X(11) X(13) X(15) X(17) X(19) X(21) X(23) X(25) X(27) X(29) X(31) X(33) X(35) X(37) X(39) X(41)
+#define ONE(K) void mmrt_p4_dw_##K(int8_t *y, const int8_t *x, const int8_t *w, const mmrt_p4_dw_t *a);
+DW_K(ONE)
+#undef ONE
+#define ONE(K) mmrt_p4_dw_##K,
+static const mmrt_p4_dw_fn s_dw_k[] = {DW_K(ONE)};   // faster ones for so many taps, without relu, shift 0..8
+#undef ONE
 #define FLOOR(relu) ((relu) ? 0 : 0x80808080u)       // the least that comes out, in four lanes
 
 // the rounding term 2^(shift - 1) as a product of two int8s, rnd_a[i] * rnd_b[0] (shift 1..13)
@@ -298,11 +281,13 @@ typedef struct {
 } dw_job_t;
 
 // frames [t0, t1) into rows from y on: those near the clip's ends one by one, as they have fewer taps, the others together
-static void dw_rows(const dw_job_t *j, int8_t *y, int t0, int t1)
+static void dw_rows(const dw_job_t *j, int8_t *y, int t0, int t1, int core)
 {
     const int C = j->C, K = j->K;
-    mmrt_p4_dw_t a = {0, C, C / 16, K * 16, j->shift, 1, (j->stride - 1) * C, FLOOR(j->relu), {0}};
+    const mmrt_p4_dw_fn fast = K >= 5 && K % 2 && !j->relu && j->shift <= 8 ? s_dw_k[(K - 5) / 2] : NULL;
+    mmrt_p4_dw_t a = {0, C, C / 16, K * 16, j->shift, 1, (j->stride - 1) * C, FLOOR(j->relu), {0}, {0}};
     for (int i = 0; i < 16; i++) a.round[i] = j->shift > 0 ? 1 << (j->shift - 1) : 0;
+    for (int i = 0; fast && i < 16; i++) a.half[i] = a.round[i];
     for (int t = t0; t < t1; t += a.frames, y += (size_t)a.frames * C) {
         const int start = t * j->stride - j->pad;        // input frame of tap 0
         const int k0 = start < 0 ? -start : 0, k1 = start + K > j->T_in ? j->T_in - start : K;
@@ -316,14 +301,27 @@ static void dw_rows(const dw_job_t *j, int8_t *y, int t0, int t1)
             const int whole = (j->T_in - K - start) / j->stride + 1;   // so many more have all their taps
             a.frames = whole < t1 - t ? whole : t1 - t;
         }
-        (a.nk & 1 ? mmrt_p4_dw_odd : mmrt_p4_dw_even)(y, j->x + (size_t)(start + k0) * C, j->w + k0 * 16, &a);
+        if (!fast || a.nk < K) {
+            (a.nk & 1 ? mmrt_p4_dw_odd : mmrt_p4_dw_even)(y, j->x + (size_t)(start + k0) * C, j->w + k0 * 16, &a);
+            continue;
+        }
+        // With 256 channels all rows of one group lie in the same bank of the first-level cache. So the other core begins in the middle, two banks on
+        const int8_t *in = j->x + (size_t)start * C;
+        const int all = a.groups, first = core ? C / 128 * 4 : 0;
+        if (first) {
+            a.groups = all - first;
+            fast(y + first * 16, in + first * 16, j->w + first * K * 16, &a);
+            a.groups = first;
+        }
+        fast(y, in, j->w, &a);
+        a.groups = all;
     }
 }
 
 static void dw_frames(void *arg, int t0, int t1)
 {
     const dw_job_t *j = (const dw_job_t *)arg;
-    dw_rows(j, j->y + (size_t)t0 * j->C, t0, t1);
+    dw_rows(j, j->y + (size_t)t0 * j->C, t0, t1, t0 > 0);
 }
 
 static void dw_p4(const int8_t *x, int T_in, int C, const int8_t *w, int K, int stride, int pad, int shift,
@@ -338,15 +336,16 @@ static int s_dw_p4_ok = -1;
 
 static int dw_p4_check(void)
 {
-    enum { C = 48, T = 60, KMAX = DW_TAPS };
+    enum { C = 144, T = 60, KMAX = DW_TAPS };
     static int8_t x[T * C] __attribute__((aligned(16))), w[C * KMAX] __attribute__((aligned(16))),
         y1[T * C] __attribute__((aligned(16))), y2[T * C] __attribute__((aligned(16)));
     uint32_t r = 12345;
-    for (int trial = 0; trial < 2 * KMAX; trial++) {
+    for (int trial = 0; trial < 4 * KMAX; trial++) {
         for (int i = 0; i < T * C; i++) x[i] = (int8_t)((r = r * 1103515245 + 12345) >> 16);
         for (int i = 0; i < C * KMAX; i++) w[i] = (int8_t)((r = r * 1103515245 + 12345) >> 16);
-        const int K = 1 + trial % KMAX, stride = 1 + trial % 2, pad = (K - 1) / 2, shift = trial % 14,
-                  relu = trial & 1, Ty = (T + 2 * pad - K) / stride + 1;
+        const int fast = trial >= 2 * KMAX;              // half of them as the networks have them
+        const int K = 1 + trial % KMAX, stride = 1 + trial / (fast ? KMAX : 1) % 2, pad = (K - 1) / 2, shift = trial % (fast ? 9 : 14),
+                  relu = fast ? 0 : trial & 1, Ty = (T + 2 * pad - K) / stride + 1;
         mmrt_dwconv_port(x, T, C, w, K, stride, pad, shift, relu, y1, Ty);
         dw_p4(x, T, C, w, K, stride, pad, shift, relu, y2, Ty);
         if (memcmp(y1, y2, (size_t)Ty * C)) {
@@ -470,7 +469,7 @@ int mmrt_dwconv2d_p4(const int8_t *x, int H, int W, int C, const int8_t *w, int 
 #if defined(MMRT_P4) || defined(MMRT_C1)
 // ---- 1x1 convs / matmuls one 16-output group at a time, from the packed [C][16] layout: on the P4 its vector unit (mmrt_p4_c1_group:
 // 16 weights times one input per instruction, into accumulator lanes of 32 bits), elsewhere (MMRT_C1: the PC checker) the same
-// arithmetic in C. `bias`: 16 for every group, with the rounding 2^(shift - 1) already in them.
+// arithmetic in C.
 
 #ifdef MMRT_P4
 typedef struct {
@@ -478,6 +477,7 @@ typedef struct {
     uint32_t floor;
     int x_skip;
     const int32_t *bias;
+    int apart;
 } mmrt_p4_c1_t;
 void mmrt_p4_c1_group(int8_t *y, const int8_t *x, const int8_t *w, const mmrt_p4_c1_t *a);
 void mmrt_p4_c1_two(int8_t *y, const int8_t *x, const int8_t *w, const mmrt_p4_c1_t *a);
@@ -493,9 +493,11 @@ static DRAM_ATTR volatile uint32_t s_ordered;
 static inline int cache_is_free(void) { return REG_READ(CACHE_L1_DCACHE_PRELOAD_CTRL_REG) & CACHE_L1_DCACHE_PRELOAD_DONE; }
 static inline void ahead(const int8_t *w, size_t n)
 {
-    if (s_ordered == (uint32_t)w || !cache_is_free() || __atomic_exchange_n(&s_ordering, 1, __ATOMIC_ACQUIRE)) return;
-    if (cache_is_free()) {                               // still: the other core did not come first
-        Cache_Start_L1_DCache_Preload((uint32_t)w & ~63u, (n + 63) & ~63u, 0);
+    if (s_ordered == (uint32_t)w || __atomic_exchange_n(&s_ordering, 1, __ATOMIC_ACQUIRE)) return;
+    if (cache_is_free()) {                               // as the ROM's Cache_Start_L1_DCache_Preload, in 50 cycles instead of 230
+        REG_WRITE(CACHE_L1_DCACHE_PRELOAD_ADDR_REG, (uint32_t)w & ~63u);
+        REG_WRITE(CACHE_L1_DCACHE_PRELOAD_SIZE_REG, (n + 63) & ~63u);
+        REG_WRITE(CACHE_L1_DCACHE_PRELOAD_CTRL_REG, CACHE_L1_DCACHE_PRELOAD_ENA);
         s_ordered = (uint32_t)w;
     }
     __atomic_store_n(&s_ordering, 0, __ATOMIC_RELEASE);
@@ -504,9 +506,19 @@ static inline void ahead(const int8_t *w, size_t n)
 static inline void ahead(const int8_t *w, size_t n) { (void)w, (void)n; }
 #endif
 
-void mmrt_c1_two(int8_t *to, const int8_t *rows, int C)
+// Which of the two streams has input c's weights: they come in turn, and the P4's loop loads 16 inputs in between, before the weights of input 16, 32, ...
+static inline int stream_of(int c) { return (c + c / 16) & 1; }
+
+void mmrt_c1_pack(int8_t *to, const int8_t *rows, int C, const int32_t *bias, int shift)
 {
-    for (int c = 0; c < C; c++) memcpy(to + (c & 1 ? MMRT_C1_APART(C) : 0) + c / 2 * 16, rows + c * 16, 16);
+    int8_t *at[2] = {to, to + MMRT_C1_APART(C)};
+    if (MMRT_C1_TWO(C)) for (int c = 0; c < C; c++, rows += 16) {
+        memcpy(at[stream_of(c)], rows, 16);
+        at[stream_of(c)] += 16;
+    }
+    else memcpy(to, rows, (size_t)C * 16);
+    int32_t *b = (int32_t *)(to + MMRT_C1_BIAS(C));
+    for (int i = 0; i < 16; i++) b[i] = (bias ? bias[i] : 0) + (shift > 0 ? 1 << (shift - 1) : 0);
 }
 
 // one group over T frames: y[t][i] (rows y_stride apart) from x rows C + x_skip apart. two: the weights in two streams
@@ -514,14 +526,18 @@ static void c1_group(int8_t *y, const int8_t *x, const int8_t *w, const int32_t 
                      int x_skip, int y_stride, int shift, int relu, int two)
 {
 #ifdef MMRT_P4
-    const mmrt_p4_c1_t a = {T, C / 16, y_stride, shift, FLOOR(relu), x_skip, bias};
+    const mmrt_p4_c1_t a = {T, C / 16, y_stride, shift, FLOOR(relu), x_skip, bias, MMRT_C1_APART(C)};
     (!two ? mmrt_p4_c1_group : C > 256 ? mmrt_p4_c1_long : mmrt_p4_c1_two)(y, x, w, &a);
 #else
     for (int t = 0; t < T; t++, x += C + x_skip, y += y_stride)
         for (int i = 0; i < 16; i++) {
+            const int8_t *at[2] = {w + i, w + MMRT_C1_APART(C) + i};
             int32_t acc = bias[i];
-            if (two) for (int c = 0; c < C; c++) acc += x[c] * w[(c & 1 ? MMRT_C1_APART(C) : 0) + c / 2 * 16 + i];
-            else for (int c = 0; c < C; c++) acc += x[c] * w[c * 16 + i];
+            for (int c = 0; c < C; c++) {
+                const int s = two ? stream_of(c) : 0;
+                acc += x[c] * *at[s];
+                at[s] += 16;
+            }
             y[i] = out8(acc >> shift, 0, relu);
         }
 #endif
@@ -534,45 +550,299 @@ void mmrt_c1_matmul_group(const int8_t *x, int T, int C, const int8_t *w, int sh
     c1_group(y, x, w, round, T, C, 0, y_stride, shift, relu, 0);
 }
 
+#ifdef MMRT_P4
+// ---- the weights come before they are needed
+// Most of the layers see 29 frames of a short sound. So a core multiplies each weight by 14 numbers, and then it wants the next one. The cache brings them too
+// slowly out of the PSRAM for that: the cores waited for weights up to 40 % of a layer's time. The orders that the cache takes in advance are faster, but
+// while it carries them out it serves nobody else. The DMA unit that cameras and displays use (DW-GDMA) brings 420 MB a second into the fast memory, and the
+// cores hardly notice.
+//
+// So all the weights of a run come one after the other, in the order in which the layers use them, into a ring of fast memory: each layer's depthwise weights,
+// then its groups. What both cores are through with makes room for what comes next. A layer that fits into the ring as a whole stays there for all of its
+// tiles; a bigger one gets its weights again for every tile. A group is never torn apart: one that begins before the ring's end goes on behind it.
+#include "esp_cache.h"
+#include "esp_heap_caps.h"
+#include "esp_private/dw_gdma.h"
+#include "hal/dw_gdma_ll.h"
+
+#ifndef RING
+#define RING (68 << 10)                                  // the weights of 256 x 256. It takes less if there is not that much in one piece
+#endif
+#define SPARE_NEAR (40 << 10)                            // and leaves so much of the fast memory to others (as stt.c does)
+#define BEHIND ((int)MMRT_C1_GROUP(640))                 // the longest group
+#ifndef PIECE
+#define PIECE (16 << 10)                                 // so much with one order
+#endif
+#define LONG (20000 * CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ)   // cycles: 20 ms, a hundred times as long as an order takes
+
+static struct {
+    int8_t *near;
+    int ring, id, moving;                                // its size, the DMA's channel, and how many bytes that is busy with
+    const mmrt_p4_load_t *loads;
+    int count;
+    int load, group, again;                              // what will be sent next. group -1: the head
+    int at, clean;                                       // to where in the ring, and up to where the cache holds nothing of what was there before
+    uint32_t sent, came;                                 // places in the stream
+    int now, times;                                      // the layer whose turn it is, and how often it gets its weights. 0: it has not begun
+    uint32_t begin, through[2];                          // where its weights begin, and what each core needs no more
+    int alone;                                           // one core does the whole layer
+    int late;                                            // this run does not wait for the DMA any more
+    uint32_t busy;
+} s_in;
+
+static inline int all_of(const mmrt_p4_load_t *l) { return l->head + l->groups * l->group; }
+static inline int dma_done(void) { return dw_gdma_ll_channel_get_intr_status(DW_GDMA_LL_GET_HW(0), s_in.id) & DW_GDMA_LL_CHANNEL_EVENT_DMA_TFR_DONE; }
+
+static int ring_there(void)
+{
+    static int tried;
+    if (tried) return s_in.near != NULL;
+    tried = 1;
+    const dw_gdma_channel_static_config_t end = {.block_transfer_type = DW_GDMA_BLOCK_TRANSFER_CONTIGUOUS, .role = DW_GDMA_ROLE_MEM, .num_outstanding_requests = 4};
+    const dw_gdma_channel_alloc_config_t cfg = {.src = end, .dst = end, .flow_controller = DW_GDMA_FLOW_CTRL_SELF, .chan_priority = 0};
+    const dw_gdma_channel_dynamic_config_t how = {.width = DW_GDMA_TRANS_WIDTH_64, .burst_mode = DW_GDMA_BURST_MODE_INCREMENT, .burst_items = DW_GDMA_BURST_ITEMS_64, .burst_len = 16};
+    dw_gdma_block_transfer_config_t move = {.src = how, .dst = how, .size = 8};
+    dw_gdma_channel_handle_t ch;
+    int8_t *near = NULL;
+    for (int n = RING; !near && n >= 2 * BEHIND; n -= 4 << 10)
+        if (heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA) >= n + BEHIND + SPARE_NEAR)
+            near = (int8_t *)heap_caps_aligned_alloc(128, (s_in.ring = n) + BEHIND, MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
+    if (!near || dw_gdma_new_channel(&cfg, &ch)) {
+        printf("mmrt: no %s for the weights: they come through the cache, which is slower\n", near ? "DMA channel" : "fast memory");
+        heap_caps_free(near);
+        return 0;
+    }
+    move.src.addr = SOC_EXTRAM_LOW, move.dst.addr = (uint32_t)near;
+    dw_gdma_channel_config_transfer(ch, &move);          // all but the addresses and the size stays like this
+    dw_gdma_channel_get_id(ch, &s_in.id);
+    esp_cache_msync(near, s_in.ring + BEHIND, ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_INVALIDATE);   // no core writes there from now on
+    s_in.near = near;
+    return 1;
+}
+
+// Looks after the DMA: what has come may be used, and the next groups are ordered if there is room for them
+static void feed(void)
+{
+    if ((s_in.load == s_in.count && !s_in.moving) || __atomic_exchange_n(&s_in.busy, 1, __ATOMIC_ACQUIRE)) return;      // or the other core is at it
+    if (s_in.moving && dma_done()) {
+        __atomic_store_n(&s_in.came, s_in.sent, __ATOMIC_RELEASE);
+        s_in.moving = 0;
+    }
+    while (!s_in.moving && s_in.load < s_in.count) {
+        const mmrt_p4_load_t *l = s_in.loads + s_in.load;
+        if (s_in.group == l->groups) {                   // a layer is complete. How often a big one gets its weights is known only when it has begun
+            const int big = all_of(l) > s_in.ring;
+            if (big && (s_in.load != s_in.now || !s_in.times)) break;
+            s_in.group = -1;
+            if (big && ++s_in.again < s_in.times) continue;
+            s_in.again = 0;
+            s_in.load++;
+            continue;
+        }
+        const uint32_t a = __atomic_load_n(&s_in.through[0], __ATOMIC_ACQUIRE), b = __atomic_load_n(&s_in.through[1], __ATOMIC_ACQUIRE);
+        const int room = ((int32_t)(a - b) < 0 ? a : b) + s_in.ring - s_in.sent, at = s_in.at;
+        const int most = at < s_in.clean ? s_in.clean - at : room;
+        int n = 0, g = s_in.group;
+        for (; g < l->groups && at + n < s_in.ring; g++) {
+            const int more = g < 0 ? l->head : l->group;
+            if (n + more > most || (n && n + more > PIECE)) break;
+            n += more;
+        }
+        if (!n && at < s_in.clean) {                     // too little of it for a group
+            s_in.clean = 0;
+            continue;
+        }
+        if (!n) break;                                   // no room
+        if (at >= s_in.clean) {
+            // No core reads there before the DMA has written, so the cache can forget it now. It waits until that is much at once, if the cores make room
+            // without what is still to come. (All places are multiples of 64 bytes, a line of the cache)
+            const int behind = s_in.ring + BEHIND - at, much = room < behind ? room : behind;
+            if (much < s_in.ring / 2 && much < behind && (s_in.load > s_in.now || all_of(l) > s_in.ring)) break;
+            esp_cache_msync(s_in.near + at, much, ESP_CACHE_MSYNC_FLAG_DIR_M2C);
+            s_in.clean = at + much;
+        }
+        dw_gdma_dev_t *dma = DW_GDMA_LL_GET_HW(0);
+        dw_gdma_ll_channel_clear_intr(dma, s_in.id, UINT32_MAX);
+        dw_gdma_ll_channel_set_src_addr(dma, s_in.id, (uint32_t)l->from + (s_in.group < 0 ? 0 : l->head + s_in.group * l->group));
+        dw_gdma_ll_channel_set_dst_addr(dma, s_in.id, (uint32_t)(s_in.near + at));
+        dw_gdma_ll_channel_set_trans_block_size(dma, s_in.id, n / 8);
+        dw_gdma_ll_channel_enable(dma, s_in.id, true);
+        s_in.moving = n;
+        s_in.sent += n;
+        s_in.group = g;
+        s_in.at = at + n;
+        if (s_in.at >= s_in.ring) s_in.at -= s_in.ring, s_in.clean = 0;
+    }
+    __atomic_store_n(&s_in.busy, 0, __ATOMIC_RELEASE);
+}
+
+static inline int there(uint32_t place) { return (int32_t)(__atomic_load_n(&s_in.came, __ATOMIC_ACQUIRE) - place) >= 0; }
+
+// Waits until the stream has come to this place. 0: it takes far too long, so the rest of the run reads what is not there out of the PSRAM. That has not
+// happened, but a board that stands still would be worse
+static int came_to(uint32_t place)
+{
+    const uint32_t since = esp_cpu_get_cycle_count();
+    while (!there(place)) {
+        if (s_in.late || esp_cpu_get_cycle_count() - since > LONG) {
+            if (!s_in.late) printf("mmrt: the weights do not come\n");
+            s_in.late = 1;
+            return 0;
+        }
+        feed();
+    }
+    return 1;
+}
+
+static inline void through(int core, uint32_t place)
+{
+    __atomic_store_n(&s_in.through[core], place, __ATOMIC_RELEASE);
+    if (s_in.alone) __atomic_store_n(&s_in.through[!core], place, __ATOMIC_RELEASE);
+    feed();
+}
+
+void mmrt_p4_begin(const mmrt_p4_load_t *loads, int count)
+{
+    const uint32_t since = esp_cpu_get_cycle_count();
+    s_in.count = 0;
+    while (s_in.moving && !dma_done())
+        if (esp_cpu_get_cycle_count() - since > LONG) return;                        // it still writes into the ring, or it does nothing any more
+    s_in.moving = s_in.load = s_in.again = s_in.now = s_in.times = s_in.late = s_in.at = s_in.clean = 0;
+    s_in.group = -1;
+    s_in.sent = s_in.came = s_in.begin = s_in.through[0] = s_in.through[1] = 0;
+    s_in.loads = loads;
+    // Only for a task that stays on core 1: the two halves of a layer wait for each other here, so they have to run at the same time
+    if (count && xTaskGetCoreID(NULL) == 1 && helper_there() && ring_there()) s_in.count = count, feed();
+}
+
+// A layer begins that takes its T frames in `tiles` rounds on each core. 1: its weights come through the ring
+static int layer_begins(const int8_t *w, int T, int tiles)
+{
+    if (s_in.now >= s_in.count) return 0;
+    const mmrt_p4_load_t *l = s_in.loads + s_in.now;
+    if (l->from + l->head != w) {                        // not in the order that was said: the rest of this run without
+        s_in.count = 0;
+        return 0;
+    }
+    s_in.alone = T < 2;
+    s_in.times = all_of(l) > s_in.ring ? tiles : 1;
+    feed();
+    return 1;
+}
+
+static void layer_ends(void)
+{
+    s_in.begin += all_of(s_in.loads + s_in.now) * s_in.times;
+    s_in.now++;
+    s_in.times = 0;
+    s_in.alone = 1;
+    through(0, s_in.begin);
+}
+#else
+static int layer_begins(const int8_t *w, int T, int tiles) { return (void)w, (void)T, (void)tiles, 0; }
+static void layer_ends(void) {}
+#endif
+
+// One tile's way through a layer's groups
+typedef struct {
+    const int8_t *w;                                     // the first group in the PSRAM
+    int gb, near;                                        // near: they come through the ring
+    uint32_t first;                                      // where the first group is in the stream
+    int at;                                              // and in the ring
+    int last;                                            // nobody needs them after this tile
+} groups_t;
+
+static groups_t groups_of(const int8_t *w, int near, int gb, int tile, int tiles)
+{
+#ifdef MMRT_P4
+    if (near) {
+        const mmrt_p4_load_t *l = s_in.loads + s_in.now;
+        const int again = all_of(l) > s_in.ring;
+        const uint32_t first = s_in.begin + (again ? tile * all_of(l) : 0) + l->head;
+        return (groups_t){w, gb, 1, first, first % s_in.ring, again || tile + 1 == tiles};
+    }
+#endif
+    return (groups_t){w, gb, 0, 0, 0, 0};
+}
+
+#ifdef MMRT_P4
+static inline const int8_t *near_group(const groups_t *r, int g)
+{
+    int at = r->at + g * r->gb;
+    while (at >= s_in.ring) at -= s_in.ring;
+    return s_in.near + at;
+}
+#endif
+
+static inline const int8_t *group_at(const groups_t *r, int g)
+{
+#ifdef MMRT_P4
+    if (r->near && came_to(r->first + (g + 1) * r->gb)) return near_group(r, g);
+#endif
+    return r->w + g * r->gb;
+}
+
+static inline void group_done(const groups_t *r, int core, int g)
+{
+#ifdef MMRT_P4
+    if (!r->near) return;
+    if (r->last) through(core, r->first + (g + 1) * r->gb);
+    else feed();
+#endif
+}
+
+// The cache may fetch it already
+static inline void group_soon(const groups_t *r, int g)
+{
+#ifdef MMRT_P4
+    if (!r->near) ahead(r->w + g * r->gb, r->gb);
+    else if (there(r->first + (g + 1) * r->gb)) ahead(near_group(r, g), r->gb);
+#endif
+}
+
 typedef struct {
     const int8_t *x, *w;
-    const int32_t *bias;
     int8_t *y;
-    int C, N, stride, shift, relu;
+    int C, N, stride, shift, relu, tiles, near;
 } c1_conv_t;
 
 // frames [t0, t1), in tiles of 12 KB, all of the same size: a tile's inputs stay in the first-level cache while the groups of weights meet
-// them. Weights that don't fit into the second one meet all the tiles in lots of 128 KB, so that every one of them comes out of PSRAM once
+// them. Weights in the PSRAM that don't fit into the second one meet all the tiles in lots of 128 KB, so that every one of them comes from there once
 #define LOT_BYTES (128 << 10)
 static void c1_frames(void *arg, int t0, int t1)
 {
     const c1_conv_t *j = (const c1_conv_t *)arg;
-    const int most = j->C > 256 ? (TILE_T * 256 + j->C - 1) / j->C : TILE_T, tiles = (t1 - t0 + most - 1) / most, groups = j->N / 16;
-    const size_t gb = MMRT_C1_GROUP(j->C);
-    const int lots = (gb * groups + LOT_BYTES - 1) / LOT_BYTES;
+    const int tiles = j->tiles, groups = j->N / 16, gb = MMRT_C1_GROUP(j->C), lots = j->near ? 1 : (gb * groups + LOT_BYTES - 1) / LOT_BYTES;
     for (int l = 0; l < lots; l++)
         for (int k = 0; k < tiles; k++) {
             const int tb = t0 + (t1 - t0) * k / tiles, n = t0 + (t1 - t0) * (k + 1) / tiles - tb;
             const int first = groups * l / lots, end = groups * (l + 1) / lots;
-            if (n > 1) ahead(j->w + first * gb, gb);
+            const groups_t r = groups_of(j->w, j->near, gb, k, tiles);
+            if (n > 1) group_soon(&r, first);
             for (int g = first; g < end; g++) {
-                const int next = g + 1 < end || k + 1 == tiles ? g + 1 : first;
-                if (n > 1 && next < groups) ahead(j->w + next * gb, gb);
-                c1_group(j->y + (size_t)tb * j->N + g * 16, j->x + (size_t)tb * j->stride * j->C, j->w + g * gb, j->bias + g * 16, n, j->C,
+                const int8_t *w = group_at(&r, g);
+                const int next = g + 1 < end || j->near || k + 1 == tiles ? g + 1 : first;
+                if (n > 1 && next < groups) group_soon(&r, next);
+                c1_group(j->y + (size_t)tb * j->N + g * 16, j->x + (size_t)tb * j->stride * j->C, w, (const int32_t *)(w + MMRT_C1_BIAS(j->C)), n, j->C,
                          (j->stride - 1) * j->C, j->N, j->shift, j->relu, MMRT_C1_TWO(j->C));
+                group_done(&r, t0 > 0, g);
             }
         }
 }
 
-void mmrt_conv1x1_c1(const int8_t *x, int C, const int8_t *w, const int32_t *bias, int N, int stride,
-                     int shift, int relu, int8_t *y, int T_out)
+// each core's half of the frames takes so many rounds, the same on both
+static int rounds(int T, int most) { return (T - T / 2 + most - 1) / most; }
+
+void mmrt_conv1x1_c1(const int8_t *x, int C, const int8_t *w, int N, int stride, int shift, int relu, int8_t *y, int T_out)
 {
-    c1_conv_t j = {x, w, bias, y, C, N, stride, shift, relu};
+    c1_conv_t j = {x, w, y, C, N, stride, shift, relu, rounds(T_out, C > 256 ? (TILE_T * 256 + C - 1) / C : TILE_T), 0};
+    j.near = layer_begins(w, T_out, j.tiles);
 #ifdef MMRT_P4
     split_frames(c1_frames, &j, T_out);
 #else
     c1_frames(&j, 0, T_out);
 #endif
+    if (j.near) layer_ends();
 }
 #endif
 
@@ -674,7 +944,7 @@ int mmrt_p4_matmul_ok(void)
     if (s_c1_ok >= 0) return s_c1_ok;
     enum { T = 5, STRIDE = 2, CMAX = 384 };
     static int8_t x[T * STRIDE * CMAX] __attribute__((aligned(16))), w[CMAX * 16] __attribute__((aligned(16))), y[T * 32] __attribute__((aligned(16))),
-        w2[MMRT_C1_GROUP(CMAX)] __attribute__((aligned(16)));
+        group[MMRT_C1_GROUP(CMAX)] __attribute__((aligned(16)));
     static int32_t bias[16] __attribute__((aligned(16)));
     uint32_t r = 4242;
     for (int trial = 0; trial < 50; trial++) {
@@ -682,8 +952,8 @@ int mmrt_p4_matmul_ok(void)
         for (int i = 0; i < T * STRIDE * C; i++) x[i] = trial > 39 ? -128 : (int8_t)((r = r * 1103515245 + 12345) >> 16);
         for (int i = 0; i < C * 16; i++) w[i] = trial > 39 ? 127 : (int8_t)((r = r * 1103515245 + 12345) >> 16) >> trial % 4;
         for (int i = 0; i < 16; i++) bias[i] = (int32_t)((r = r * 1103515245 + 12345) >> 14) - 131072;
-        if (MMRT_C1_TWO(C)) mmrt_c1_two(w2, w, C);
-        c1_group(y, x, MMRT_C1_TWO(C) ? w2 : w, bias, T, C, (stride - 1) * C, 32, shift, relu, MMRT_C1_TWO(C));
+        mmrt_c1_pack(group, w, C, bias, 0);
+        c1_group(y, x, group, (const int32_t *)(group + MMRT_C1_BIAS(C)), T, C, (stride - 1) * C, 32, shift, relu, MMRT_C1_TWO(C));
         for (int t = 0; t < T; t++)
             for (int i = 0; i < 16; i++) {
                 int32_t acc = bias[i];
@@ -793,7 +1063,6 @@ int mmrt_mean_p4(const int8_t *x, int T, int C, int e_in, int e_out, int8_t *y)
 
 #ifdef MMRT_P4
 // ---- layers in one pass, TILE_T frames at a time (as mmrt_s3.c does it): what one layer hands to the next stays in fast memory
-#include "esp_heap_caps.h"
 
 #define TILE_C 256
 static int8_t *s_tile[2];                                // one for each core
@@ -801,8 +1070,8 @@ static int32_t s_sums[2][MEAN_C] __attribute__((aligned(16)));
 
 typedef struct {
     dw_job_t dw;                                         // K 0: no depthwise layer before, the 1x1 reads dw.x itself (a block's shortcut)
-    const int8_t *w;                                     // the 1x1: [N/16][C][16], and for every output its bias with the rounding in it
-    const int32_t *bias;
+    const int8_t *w;                                     // the 1x1's groups
+    int near, tiles;                                     // 1: they come through the ring
     int N, shift, relu;
     int8_t *y;
     const int8_t *end_a, *end_s;                         // not NULL: the end of a block in the same go, y = relu(a * s + what the 1x1 gives)
@@ -819,20 +1088,26 @@ static void pass_frames(void *arg, int t0, int t1)
 {
     const pass_t *j = (const pass_t *)arg;
     const int core = t0 > 0, side = core ? 1 : -1, C = j->dw.C, N = j->N, dw = j->dw.K > 0, x_skip = dw ? 0 : (j->dw.stride - 1) * C;
-    const int tiles = (t1 - t0 + TILE_T - 1) / TILE_T, down = j->back != core;
-    const size_t gb = MMRT_C1_GROUP(C);
+    const int tiles = j->tiles, down = j->back != core, gb = MMRT_C1_GROUP(C);
     int8_t *tile = s_tile[core];
     dw_job_t d = j->dw;
     d.x += side * j->gap_x * C;
     for (int i = 0; i < tiles; i++) {                    // all of the same size: a last one of a few frames would fetch all the weights for them
         const int k = down ? tiles - 1 - i : i, tb = t0 + (t1 - t0) * k / tiles, n = t0 + (t1 - t0) * (k + 1) / tiles - tb;
-        if (n > 1) ahead(j->w, gb);
-        if (dw) dw_rows(&d, tile, tb, tb + n);
+        const groups_t r = groups_of(j->w, j->near, gb, i, tiles);
+        if (n > 1) group_soon(&r, 0);
+        if (dw && r.near) {                              // the depthwise weights come before the groups
+            const int head = s_in.loads[s_in.now].head;
+            d.w = came_to(r.first) ? s_in.near + (r.first - head) % s_in.ring : r.w - head;
+        }
+        if (dw) dw_rows(&d, tile, tb, tb + n, core);
         const int8_t *in = dw ? tile : d.x + (size_t)tb * d.stride * C;
         int8_t *y = j->y + (tb + side * j->gap_y) * N, *out = j->end_a ? tile : y;
         for (int g = 0; g < N / 16; g++) {
-            if (g + 1 < N / 16) ahead(j->w + (g + 1) * gb, gb);
-            c1_group(out + g * 16, in, j->w + g * gb, j->bias + g * 16, n, C, x_skip, N, j->shift, j->relu, MMRT_C1_TWO(C));
+            const int8_t *w = group_at(&r, g);
+            if (g + 1 < N / 16) group_soon(&r, g + 1);
+            c1_group(out + g * 16, in, w, (const int32_t *)(w + MMRT_C1_BIAS(C)), n, C, x_skip, N, j->shift, j->relu, MMRT_C1_TWO(C));
+            group_done(&r, core, g);
         }
         if (j->end_a)
             for (int t = 0; t < n; t++)
@@ -840,6 +1115,14 @@ static void pass_frames(void *arg, int t0, int t1)
         if (j->sums)
             for (int c = 0; c < N; c += 16) mmrt_p4_colsum16(s_sums[core] + c, y + c, n, N);
     }
+}
+
+static void pass(pass_t *j, int T)
+{
+    j->tiles = rounds(T, TILE_T);
+    j->near = layer_begins(j->w, T, j->tiles);
+    split_frames(pass_frames, j, T);
+    if (j->near) layer_ends();
 }
 
 static int pass_fits(const void *x, const void *y, const void *w, int C, int shift)
@@ -852,7 +1135,7 @@ static int pass_fits(const void *x, const void *y, const void *w, int C, int shi
 }
 
 int mmrt_p4_dw_pw(const int8_t *x, int gap_x, int T_in, int C, const int8_t *dw_w, int K, int stride, int pad, int dw_shift, int dw_relu,
-                  const int8_t *w, const int32_t *bias, int N, int shift, int relu, int8_t *y, int gap_y, int T, int sums)
+                  const int8_t *w, int N, int shift, int relu, int8_t *y, int gap_y, int T, int sums)
 {
     if (!pass_fits(x, y, w, C, shift) || N % 16 || (uintptr_t)dw_w & 15 || K > DW_TAPS || dw_shift < 0 || dw_shift > 13 || (sums && N > MEAN_C)) return 0;
     if (gap_x) {                                         // each half's first frames beyond the gap, to its own side of it
@@ -861,22 +1144,22 @@ int mmrt_p4_dw_pw(const int8_t *x, int gap_x, int T_in, int C, const int8_t *dw_
         memcpy(at - gap_x * C, at + gap_x * C, (size_t)right * C);
         memcpy(at + (gap_x - left) * C, at - (gap_x + left) * C, (size_t)left * C);
     }
-    pass_t j = {.dw = {x, dw_w, NULL, T_in, C, K, stride, pad, dw_shift, dw_relu}, .w = w, .bias = bias, .N = N, .shift = shift, .relu = relu, .y = y,
+    pass_t j = {.dw = {x, dw_w, NULL, T_in, C, K, stride, pad, dw_shift, dw_relu}, .w = w, .N = N, .shift = shift, .relu = relu, .y = y,
                 .sums = sums, .gap_x = gap_x, .gap_y = gap_y, .back = s_back = gap_x ? 1 : gap_y ? 0 : !s_back};
     if (sums) memset(s_sums, 0, sizeof(s_sums));
-    split_frames(pass_frames, &j, T);
+    pass(&j, T);
     return 1;
 }
 
-int mmrt_p4_pw_tail(const int8_t *x, int C, int stride, const int8_t *w, const int32_t *bias, int N, int shift, int relu,
+int mmrt_p4_pw_tail(const int8_t *x, int C, int stride, const int8_t *w, int N, int shift, int relu,
                     const int8_t *a, const int8_t *s, int end_shift, int T, int8_t *y)
 {
     if (!pass_fits(x, y, w, C, shift) || N % 16 || N > TILE_C || end_shift < 1 || end_shift > 13 || ((uintptr_t)a | (uintptr_t)s) & 15) return 0;
-    pass_t j = {.dw = {.x = x, .C = C, .stride = stride}, .w = w, .bias = bias, .N = N, .shift = shift, .relu = relu, .y = y,
+    pass_t j = {.dw = {.x = x, .C = C, .stride = stride}, .w = w, .N = N, .shift = shift, .relu = relu, .y = y,
                 .end_a = a, .end_s = s, .end = {.groups = N / 16, .shift = end_shift, .relu = 1}, .back = s_back = !s_back};
     rnd_factors(j.end.rnd_a, j.end.rnd_b, end_shift);
     memset(j.end.ones, 1, 16);
-    split_frames(pass_frames, &j, T);
+    pass(&j, T);
     return 1;
 }
 

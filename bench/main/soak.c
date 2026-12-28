@@ -14,6 +14,7 @@
 #include "mmrt_s3.h"
 #else
 #include "mmrt_port.h"
+#include "esp_cache.h"
 #endif
 
 #ifndef WIDTH
@@ -30,15 +31,24 @@ static int32_t bias[WIDE];
 static void *far(size_t n) { return heap_caps_aligned_alloc(64, n, MALLOC_CAP_SPIRAM); }
 
 #ifndef CONFIG_IDF_TARGET_ESP32S3
-static int8_t *as_two(const int8_t *w, int in, int out)                        // the weights as the P4's kernel wants them
+enum { ROUND = 64 };                                                           // so many layers in one run
+static mmrt_p4_load_t loads[KINDS][ROUND];
+
+// The weights as the P4's kernel wants them: with the bias, and behind those of the depthwise layer. The engine's DMA brings them
+static int packed(int kind, int head, const int8_t *w)
 {
-    int8_t *two = far(MMRT_C1_GROUP(in) * out / 16);
-    for (int g = 0; two && g < out / 16; g++) mmrt_c1_two(two + g * MMRT_C1_GROUP(in), w + g * in * 16, in);
-    return two;
+    const int in = kinds[kind].in, out = kinds[kind].out, gb = MMRT_C1_GROUP(in), all = head + gb * (out / 16);
+    int8_t *p = far(all);
+    if (!p) return 0;
+    if (head) memcpy(p, dw, K * C);
+    for (int g = 0; g < out / 16; g++) mmrt_c1_pack(p + head + g * gb, w + g * in * 16, in, bias + g * 16, PW_SHIFT);
+    esp_cache_msync(p, all, ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_UNALIGNED);
+    for (int i = 0; i < ROUND; i++) loads[kind][i] = (mmrt_p4_load_t){p, head, gb, out / 16};
+    return 1;
 }
 #endif
 
-static int layer(int kind, const int8_t *in, int8_t *out)                      // 0: this kernel does not take it
+static int layer(int kind, unsigned n, const int8_t *in, int8_t *out)          // 0: this kernel does not take it
 {
 #ifdef CONFIG_IDF_TARGET_ESP32S3
     if (kind == BOTH) return mmrt_s3_dw_pw(in, 0, T, C, dw, K, 1, K / 2, DW_SHIFT, 0, cb4, MMRT_W_CB4, bias, C, PW_SHIFT, 0, out, 0, T, 0);
@@ -48,17 +58,12 @@ static int layer(int kind, const int8_t *in, int8_t *out)                      /
     else mmrt_s3_dwconv(in, T, C, dw, K, 1, K / 2, DW_SHIFT, kind == RELU, out, T);
     return 1;
 #else
-    static int8_t *two[3];
-    static int32_t round[WIDE] __attribute__((aligned(16)));                   // the bias with the rounding
-    if (!two[0]) {
-        two[0] = as_two(rows, C, C), two[1] = as_two(wide, C, WIDE), two[2] = as_two(wide, WIDE, LABELS);
-        for (int i = 0; i < WIDE; i++) round[i] = bias[i] + (1 << (PW_SHIFT - 1));
-    }
-    const int out_wide = kind == WIDER;
-    if (kind == BOTH || out_wide) return mmrt_p4_dw_pw(in, 0, T, C, dw, K, 1, K / 2, DW_SHIFT, 0, two[out_wide], round, kinds[kind].out, PW_SHIFT, 0, out, 0, T, 0);
-    if (kind == LAST) mmrt_conv1x1_c1(in, WIDE, two[2], round, LABELS, 1, PW_SHIFT, 0, out, T);
-    else if (kind == POINTWISE) mmrt_conv1x1_c1(in, C, two[0], round, C, 1, PW_SHIFT, 1, out, T);
-    else return !mmrt_dwconv_p4(in, T, C, dw, K, 1, K / 2, DW_SHIFT, kind == RELU, out, T);
+    const mmrt_p4_load_t *l = loads[kind];
+    if (kind == DEPTHWISE || kind == RELU) return !mmrt_dwconv_p4(in, T, C, dw, K, 1, K / 2, DW_SHIFT, kind == RELU, out, T);
+    if (!l->from && !packed(kind, kind == POINTWISE || kind == LAST ? 0 : (K * C + 63) & ~63, kind == BOTH || kind == POINTWISE ? rows : wide)) return 0;
+    if (n % ROUND == 0) mmrt_p4_begin(l, ROUND);
+    if (l->head) return mmrt_p4_dw_pw(in, 0, T, C, dw, K, 1, K / 2, DW_SHIFT, 0, l->from + l->head, kinds[kind].out, PW_SHIFT, 0, out, 0, T, 0);
+    mmrt_conv1x1_c1(in, kinds[kind].in, l->from, kinds[kind].out, 1, PW_SHIFT, kind == POINTWISE, out, T);
     return 1;
 #endif
 }
@@ -71,7 +76,7 @@ static void test(int kind)
     for (const int64_t end = esp_timer_get_time() + SOAK * 1000000LL; esp_timer_get_time() < end; n++) {
         const int set = (r = r * 1103515245 + 12345) >> 16 & (SETS - 1);
         int8_t *out = y + (n & (SETS - 1)) * bytes, *right = want[kind] + set * bytes;
-        if (!layer(kind, x + set * T * kinds[kind].in, out)) { printf("SOAK %s: not taken\n", kinds[kind].name); return; }
+        if (!layer(kind, n, x + set * T * kinds[kind].in, out)) { printf("SOAK %s: not taken\n", kinds[kind].name); return; }
         if (memcmp(out, right, bytes)) {
             wrong++;
             for (int i = 0; i < bytes; i += 4) words += memcmp(out + i, right + i, 4) != 0;

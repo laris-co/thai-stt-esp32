@@ -101,8 +101,11 @@ typedef struct {
     size_t wcache_bytes;
     int8_t **wrows;           // per 1x1 op: its weights as rows (MMRT_ROWDOT: made on first use, kept)
     size_t wrows_bytes;
-    int8_t **wdec;            // per 1x1 op (MMRT_C1): int4 weights decoded, and behind them the bias with the rounding in it (kept)
+    struct mmrt_place *plan;  // what the order of the layers says about each of them (made on first use, kept)
+    int8_t **wdec;            // per 1x1 op (MMRT_C1): its weights as int8, with the bias and the rounding (kept)
     size_t wdec_bytes;
+    void *loads;              // on the P4: what the 1x1 ops read, in their order (mmrt_port.h)
+    int n_loads;
 } mmrt_model_t;
 
 // Allocator hooks: activations can be large (PSRAM on the S3).
