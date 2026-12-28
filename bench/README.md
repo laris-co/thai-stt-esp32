@@ -97,4 +97,5 @@ One text on a chip that does nothing else repeats within a millisecond. In a fin
 ## The logs
 
 `logs/` holds what real boards said. `*-now.log` are the numbers at the top, `*-start*.log` those in brackets (commit 383883d, 27 December 2026).
+`*-engine.log` are today's engine with the network of that day: every score is the same bit for bit.
 `s3-soak.log` is the table of the core's voltage, `s3-many.log` has 150 runs of every recording.
