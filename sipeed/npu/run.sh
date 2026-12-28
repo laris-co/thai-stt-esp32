@@ -12,8 +12,9 @@ for f in sorted(glob.glob(f"/ai/{sys.argv[1]}/*.npy")):
     n = os.path.basename(f)[:-4]; os.makedirs(f"in/{n}"); numpy.load(f).tofile(f"in/{n}/features.bin"); print(n, file=open("list", "a"))
 END
     if [ "${3-}" = reference ]; then what="$out/made/quant/quant_axmodel.onnx --target_hardware AX620E --mode Reference"; else what=$out/made/compiled.axmodel; fi
-    pulsar2 run --model $what --input_dir in --output_dir said --list list
-    find said | head -3
+    split -n r/4 list part-                                   # four at a time: each of them uses one processor
+    ids=(); for l in part-*; do pulsar2 run --model $what --input_dir in --output_dir said --list "$l" > "$l.log" 2>&1 & ids+=($!); done
+    for i in "${ids[@]}"; do wait "$i" || { tail -n 20 part-*.log; exit 1; }; done
     python3 - "$group" "$out" <<END
 import glob, numpy, sys
 for n in open("list").read().split():

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """What the compilers of the two AI units get: the network as ONNX for 5.01 s and 10.31 s of sound, sounds to measure its numbers with, and sounds to try it on.
-Into build/ai. Runs in the image of ../k230/kpu, after `./nncase.sh ./kpu.py engine` there: prepare.sh does both.
+Into build/ai. ./py.sh prepare.py, after `./nncase.sh ./kpu.py engine` in ../k230/kpu
 
   tNNN.onnx         [1, 80, 1, NNN] in, floating point
   measure-NNN/      features as .npz (TPU-MLIR) and .npy (Pulsar2): sentences 4 and 5 of ../test/speech, without and with noise
@@ -12,7 +12,7 @@ import numpy as np
 import onnx
 
 HERE = pathlib.Path(__file__).resolve().parent
-KPU, OUT = HERE.parent / "k230/kpu", pathlib.Path("/out")
+KPU, OUT = HERE.parent / "k230/kpu", pathlib.Path("/ai")
 sys.path.insert(0, str(KPU))
 import kpu  # noqa: E402
 import to_onnx  # noqa: E402
