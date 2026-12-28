@@ -1,0 +1,241 @@
+TIME 2026-12-28 00:21:05
+TASKS 121 ms: thai_stt(11) 97.5 IDLE0(00) 43.5 i2s_duplex(010) 4.5 loopTask(11) 23.1 mmrt_w0(023) 73.0
+TASKS 145 ms: thai_stt(11) 117.3 IDLE0(00) 46.5 loopTask(11) 25.3 i2s_duplex(010) 5.2 mmrt_w0(023) 94.3
+TASKS 172 ms: thai_stt(11) 153.0 IDLE0(00) 45.5 i2s_duplex(010) 5.5 loopTask(11) 19.6 mmrt_w0(023) 121.9
+TASKS 218 ms: thai_stt(11) 168.7 IDLE0(00) 63.1 i2s_duplex(010) 7.4 loopTask(11) 42.5 mmrt_w0(023) 147.5
+TASKS 220 ms: thai_stt(11) 173.2 loopTask(11) 47.4 IDLE0(00) 59.1 i2s_duplex(010) 8.0 mmrt_w0(023) 153.2
+TASKS 221 ms: thai_stt(11) 222.6 IDLE0(00) 23.5 i2s_duplex(010) 6.3 mmrt_w0(023) 191.6
+TASKS 126 ms: thai_stt(11) 126.7 loopTask(11) 0.7 IDLE0(00) 10.4 i2s_duplex(010) 3.8 mmrt_w0(023) 112.6
+PLAYED short: 925 ms after the end of the recording, 3.5 s of sound (voice, the text is that of 45440 of 55360 samples), last computing 4 + 209 + 8 ms, crc ab8a1aad, free 199 KB inside, least 111 KB, 57 bytes of text
+TASKS 128 ms: loopTask(11) 29.9 thai_stt(11) 111.8 IDLE0(00) 50.4 i2s_duplex(010) 5.4 mmrt_w0(023) 73.2
+TASKS 137 ms: thai_stt(11) 121.3 IDLE0(00) 40.3 i2s_duplex(010) 4.2 loopTask(11) 16.4 mmrt_w0(023) 92.5
+TASKS 177 ms: thai_stt(11) 143.9 IDLE0(00) 49.8 i2s_duplex(010) 5.8 loopTask(11) 27.8 mmrt_w0(023) 121.4
+TASKS 217 ms: loopTask(11) 43.5 thai_stt(11) 174.4 IDLE0(00) 63.2 i2s_duplex(010) 7.4 mmrt_w0(023) 147.4
+TASKS 271 ms: thai_stt(11) 218.6 IDLE0(00) 78.9 i2s_duplex(010) 9.6 loopTask(11) 52.6 mmrt_w0(023) 183.5
+TASKS 295 ms: thai_stt(11) 236.9 IDLE0(00) 73.8 i2s_duplex(010) 10.6 loopTask(11) 52.8 mmrt_w0(023) 211.7
+TASKS 313 ms: thai_stt(11) 268.1 IDLE0(00) 67.0 i2s_duplex(010) 10.7 loopTask(11) 43.6 mmrt_w0(023) 235.2
+TASKS 285 ms: thai_stt(11) 284.8 loopTask(11) 2.0 IDLE0(00) 26.4 i2s_duplex(010) 8.2 mmrt_w0(023) 251.4
+PLAYED middle: 247 ms after the end of the recording, 3.8 s of sound (voice, the text is that of 64000 of 60800 samples), last computing 5 + 269 + 11 ms, crc 42fa0661, free 199 KB inside, least 111 KB, 93 bytes of text
+TASKS 132 ms: thai_stt(11) 111.6 loopTask(11) 32.3 IDLE0(00) 53.9 i2s_duplex(010) 5.4 mmrt_w0(023) 73.7
+TASKS 167 ms: thai_stt(11) 120.1 IDLE0(00) 65.7 i2s_duplex(010) 5.8 loopTask(11) 42.9 mmrt_w0(023) 96.4
+TASKS 195 ms: thai_stt(11) 147.4 IDLE0(00) 65.5 i2s_duplex(010) 6.8 loopTask(11) 42.4 mmrt_w0(023) 123.7
+TASKS 206 ms: loopTask(11) 30.0 thai_stt(11) 176.5 IDLE0(00) 53.9 i2s_duplex(010) 7.2 mmrt_w0(023) 145.8
+TASKS 281 ms: thai_stt(11) 219.6 IDLE0(00) 85.6 i2s_duplex(010) 10.4 loopTask(11) 61.8 mmrt_w0(023) 185.0
+TASKS 329 ms: thai_stt(11) 236.1 IDLE0(00) 103.1 i2s_duplex(010) 11.8 loopTask(11) 83.5 mmrt_w0(023) 214.0
+TASKS 345 ms: loopTask(11) 67.6 thai_stt(11) 277.6 IDLE0(00) 95.9 i2s_duplex(010) 12.8 mmrt_w0(023) 237.2
+TASKS 365 ms: loopTask(11) 66.5 thai_stt(11) 298.9 IDLE0(00) 90.7 i2s_duplex(010) 13.3 mmrt_w0(023) 261.9
+TASKS 451 ms: thai_stt(11) 342.9 loopTask(11) 106.9 IDLE0(00) 136.7 i2s_duplex(010) 16.9 mmrt_w0(023) 297.4
+TASKS 527 ms: thai_stt(11) 361.9 IDLE0(00) 177.8 i2s_duplex(010) 19.4 loopTask(11) 155.8 mmrt_w0(023) 330.9
+TASKS 424 ms: thai_stt(11) 284.1 IDLE0(00) 142.0 loopTask(11) 139.0 i2s_duplex(010) 15.9 mmrt_w0(023) 267.5
+TASKS 420 ms: thai_stt(11) 426.3 IDLE0(00) 36.1 i2s_duplex(010) 12.1 mmrt_w0(023) 372.8
+PLAYED middle: 14143 ms after the end of the recording, 6.0 s of sound (voice, the text is that of 98560 of 95360 samples), last computing 7 + 396 + 17 ms, crc accfdfa4, free 199 KB inside, least 107 KB, 153 bytes of text
+TASKS 126 ms: thai_stt(11) 107.4 IDLE0(00) 47.7 i2s_duplex(010) 4.7 loopTask(11) 27.1 mmrt_w0(023) 73.6
+TASKS 143 ms: thai_stt(11) 117.4 IDLE0(00) 44.9 i2s_duplex(010) 5.2 loopTask(11) 24.9 mmrt_w0(023) 93.9
+TASKS 193 ms: thai_stt(11) 150.2 loopTask(11) 43.5 IDLE0(00) 64.1 i2s_duplex(010) 6.6 mmrt_w0(023) 122.3
+TASKS 192 ms: thai_stt(11) 144.6 IDLE0(00) 80.8 i2s_duplex(010) 6.4 loopTask(11) 47.3 mmrt_w0(023) 104.8
+TASKS 223 ms: thai_stt(11) 161.5 IDLE0(00) 82.2 loopTask(11) 61.2 i2s_duplex(010) 8.3 mmrt_w0(023) 133.6
+TASKS 233 ms: thai_stt(11) 181.8 IDLE0(00) 68.3 i2s_duplex(010) 8.2 loopTask(11) 47.8 mmrt_w0(023) 157.5
+TASKS 175 ms: loopTask(11) 25.0 thai_stt(11) 150.3 IDLE0(00) 33.8 i2s_duplex(010) 6.0 mmrt_w0(023) 136.3
+TASKS 229 ms: thai_stt(11) 227.1 loopTask(11) 2.6 IDLE0(00) 24.2 i2s_duplex(010) 7.0 mmrt_w0(023) 197.8
+TASKS 85 ms: thai_stt(11) 86.4 IDLE0(00) 8.8 i2s_duplex(010) 2.6 mmrt_w0(023) 74.6
+PLAYED long: 834 ms after the end of the recording, 3.6 s of sound (voice, the text is that of 47680 of 56960 samples), last computing 4 + 216 + 7 ms, crc 73735945, free 198 KB inside, least 105 KB, 81 bytes of text
+TASKS 128 ms: thai_stt(11) 97.3 IDLE0(00) 50.2 i2s_duplex(010) 4.7 loopTask(11) 28.8 mmrt_w0(023) 73.1
+TASKS 146 ms: thai_stt(11) 122.7 loopTask(11) 23.0 IDLE0(00) 47.8 i2s_duplex(010) 4.9 mmrt_w0(023) 93.3
+TASKS 168 ms: thai_stt(11) 148.7 IDLE0(00) 41.0 i2s_duplex(010) 5.6 loopTask(11) 18.1 mmrt_w0(023) 121.4
+TASKS 191 ms: loopTask(11) 19.5 thai_stt(11) 171.2 IDLE0(00) 41.6 i2s_duplex(010) 6.0 mmrt_w0(023) 144.3
+TASKS 275 ms: loopTask(11) 54.7 thai_stt(11) 220.5 IDLE0(00) 83.8 i2s_duplex(010) 9.7 mmrt_w0(023) 182.6
+TASKS 289 ms: thai_stt(11) 238.6 IDLE0(00) 68.7 i2s_duplex(010) 10.6 loopTask(11) 46.6 mmrt_w0(023) 210.8
+TASKS 172 ms: thai_stt(11) 153.6 IDLE0(00) 26.9 i2s_duplex(010) 6.1 loopTask(11) 16.0 mmrt_w0(023) 139.5
+TASKS 272 ms: thai_stt(11) 284.3 IDLE0(00) 27.3 i2s_duplex(010) 7.5 mmrt_w0(023) 238.2
+PLAYED middle-noise: 64 ms after the end of the recording, 3.6 s of sound (voice, the text is that of 60480 of 57280 samples), last computing 5 + 256 + 11 ms, crc e73a4461, free 198 KB inside, least 105 KB, 93 bytes of text
+TASKS 133 ms: thai_stt(11) 110.5 IDLE0(00) 54.0 i2s_duplex(010) 5.4 loopTask(11) 32.8 mmrt_w0(023) 74.5
+TASKS 160 ms: thai_stt(11) 123.2 IDLE0(00) 59.3 i2s_duplex(010) 6.2 loopTask(11) 33.5 mmrt_w0(023) 95.5
+TASKS 200 ms: loopTask(11) 44.6 thai_stt(11) 156.2 IDLE0(00) 69.6 i2s_duplex(010) 7.4 mmrt_w0(023) 124.0
+TASKS 235 ms: thai_stt(11) 173.9 IDLE0(00) 78.7 i2s_duplex(010) 8.0 loopTask(11) 58.0 mmrt_w0(023) 148.3
+TASKS 295 ms: thai_stt(11) 224.5 loopTask(11) 71.0 IDLE0(00) 100.7 i2s_duplex(010) 10.8 mmrt_w0(023) 183.6
+TASKS 317 ms: thai_stt(11) 251.7 loopTask(11) 65.6 IDLE0(00) 93.3 i2s_duplex(010) 11.6 mmrt_w0(023) 212.0
+TASKS 366 ms: thai_stt(11) 272.2 IDLE0(00) 115.3 i2s_duplex(010) 13.4 loopTask(11) 86.3 mmrt_w0(023) 238.2
+TASKS 402 ms: thai_stt(11) 308.2 loopTask(11) 93.6 IDLE0(00) 124.0 i2s_duplex(010) 14.9 mmrt_w0(023) 264.1
+TASKS 473 ms: thai_stt(11) 342.0 IDLE0(00) 157.6 i2s_duplex(010) 17.5 loopTask(11) 124.1 mmrt_w0(023) 297.9
+TASKS 559 ms: thai_stt(11) 386.1 loopTask(11) 171.7 IDLE0(00) 206.1 i2s_duplex(010) 21.3 mmrt_w0(023) 332.6
+TASKS 331 ms: thai_stt(11) 227.4 IDLE0(00) 110.1 i2s_duplex(010) 12.2 loopTask(11) 108.0 mmrt_w0(023) 209.7
+TASKS 435 ms: thai_stt(11) 432.8 loopTask(11) 2.9 IDLE0(00) 51.7 i2s_duplex(010) 13.2 mmrt_w0(023) 371.1
+PLAYED middle-noise: 14174 ms after the end of the recording, 5.9 s of sound (voice, the text is that of 97280 of 94080 samples), last computing 7 + 395 + 32 ms, crc 3deabbea, free 198 KB inside, least 105 KB, 144 bytes of text
+TASKS 145 ms: thai_stt(11) 99.1 IDLE0(00) 63.9 i2s_duplex(010) 7.2 loopTask(11) 44.6 mmrt_w0(023) 74.9
+TASKS 179 ms: loopTask(11) 51.2 thai_stt(11) 128.6 IDLE0(00) 76.7 i2s_duplex(010) 7.1 mmrt_w0(023) 96.2
+TASKS 212 ms: thai_stt(11) 157.6 loopTask(11) 55.3 IDLE0(00) 80.1 i2s_duplex(010) 7.3 mmrt_w0(023) 124.6
+TASKS 243 ms: loopTask(11) 61.8 thai_stt(11) 182.0 IDLE0(00) 88.7 i2s_duplex(010) 8.9 mmrt_w0(023) 146.5
+TASKS 260 ms: thai_stt(11) 209.7 IDLE0(00) 69.7 i2s_duplex(010) 9.5 loopTask(11) 42.8 mmrt_w0(023) 180.8
+TASKS 230 ms: thai_stt(11) 229.2 loopTask(11) 2.3 IDLE0(00) 27.1 i2s_duplex(010) 6.5 mmrt_w0(023) 197.3
+TASKS 227 ms: thai_stt(11) 227.7 IDLE0(00) 15.3 i2s_duplex(010) 6.2 mmrt_w0(023) 206.0
+PLAYED long-noise: 963 ms after the end of the recording, 3.7 s of sound (voice, the text is that of 47360 of 58880 samples), last computing 4 + 214 + 10 ms, crc d4780168, free 198 KB inside, least 105 KB, 81 bytes of text
+TASKS 128 ms: thai_stt(11) 107.5 IDLE0(00) 49.6 i2s_duplex(010) 4.6 loopTask(11) 29.1 mmrt_w0(023) 73.8
+TASKS 155 ms: thai_stt(11) 121.9 loopTask(11) 33.7 IDLE0(00) 53.7 i2s_duplex(010) 5.6 mmrt_w0(023) 95.7
+TASKS 211 ms: thai_stt(11) 153.2 IDLE0(00) 80.5 i2s_duplex(010) 7.4 loopTask(11) 54.0 mmrt_w0(023) 124.1
+TASKS 236 ms: thai_stt(11) 171.3 IDLE0(00) 78.5 i2s_duplex(010) 8.4 loopTask(11) 57.6 mmrt_w0(023) 149.1
+TASKS 225 ms: thai_stt(11) 172.9 loopTask(11) 52.8 IDLE0(00) 63.9 i2s_duplex(010) 8.3 mmrt_w0(023) 152.8
+TASKS 221 ms: thai_stt(11) 226.7 loopTask(11) 1.1 IDLE0(00) 23.1 i2s_duplex(010) 6.3 mmrt_w0(023) 191.6
+TASKS 127 ms: thai_stt(11) 128.3 IDLE0(00) 10.8 i2s_duplex(010) 3.7 mmrt_w0(023) 113.6
+PLAYED short: 952 ms after the end of the recording, 3.5 s of sound (voice, the text is that of 45440 of 55360 samples), last computing 4 + 208 + 8 ms, crc b5b6165b, free 198 KB inside, least 105 KB, 51 bytes of text
+TASKS 112 ms: thai_stt(11) 96.5 loopTask(11) 16.3 IDLE0(00) 37.0 i2s_duplex(010) 4.4 mmrt_w0(023) 71.6
+TASKS 167 ms: thai_stt(11) 119.4 IDLE0(00) 65.8 i2s_duplex(010) 6.0 loopTask(11) 41.9 mmrt_w0(023) 96.2
+TASKS 193 ms: thai_stt(11) 144.2 IDLE0(00) 63.3 i2s_duplex(010) 6.7 loopTask(11) 41.6 mmrt_w0(023) 124.0
+TASKS 191 ms: thai_stt(11) 170.3 IDLE0(00) 40.8 i2s_duplex(010) 6.2 loopTask(11) 19.6 mmrt_w0(023) 144.1
+TASKS 271 ms: loopTask(11) 53.5 thai_stt(11) 216.7 IDLE0(00) 80.2 i2s_duplex(010) 9.7 mmrt_w0(023) 182.2
+TASKS 290 ms: thai_stt(11) 233.2 IDLE0(00) 68.3 i2s_duplex(010) 10.2 loopTask(11) 48.7 mmrt_w0(023) 211.5
+TASKS 326 ms: thai_stt(11) 266.0 IDLE0(00) 76.7 loopTask(11) 56.4 i2s_duplex(010) 12.1 mmrt_w0(023) 237.1
+TASKS 283 ms: thai_stt(11) 287.6 loopTask(11) 1.9 IDLE0(00) 26.0 i2s_duplex(010) 8.2 mmrt_w0(023) 248.8
+PLAYED middle: 210 ms after the end of the recording, 3.8 s of sound (voice, the text is that of 63360 of 60160 samples), last computing 5 + 268 + 10 ms, crc 3f30407c, free 198 KB inside, least 105 KB, 93 bytes of text
+TASKS 113 ms: thai_stt(11) 95.5 IDLE0(00) 38.4 i2s_duplex(010) 4.5 loopTask(11) 16.0 mmrt_w0(023) 71.1
+TASKS 137 ms: thai_stt(11) 122.1 IDLE0(00) 40.2 i2s_duplex(010) 4.3 loopTask(11) 15.8 mmrt_w0(023) 93.4
+TASKS 198 ms: thai_stt(11) 148.6 IDLE0(00) 68.2 i2s_duplex(010) 7.0 loopTask(11) 46.4 mmrt_w0(023) 123.8
+TASKS 222 ms: thai_stt(11) 170.5 IDLE0(00) 66.3 i2s_duplex(010) 8.3 loopTask(11) 46.4 mmrt_w0(023) 147.4
+TASKS 263 ms: thai_stt(11) 208.1 IDLE0(00) 71.8 i2s_duplex(010) 9.8 loopTask(11) 47.3 mmrt_w0(023) 182.4
+TASKS 315 ms: thai_stt(11) 244.9 IDLE0(00) 92.7 loopTask(11) 68.4 i2s_duplex(010) 11.6 mmrt_w0(023) 210.8
+TASKS 350 ms: thai_stt(11) 268.9 IDLE0(00) 101.4 i2s_duplex(010) 12.9 loopTask(11) 74.4 mmrt_w0(023) 236.8
+TASKS 379 ms: thai_stt(11) 296.6 IDLE0(00) 103.6 i2s_duplex(010) 14.3 loopTask(11) 80.0 mmrt_w0(023) 262.0
+TASKS 473 ms: thai_stt(11) 335.0 IDLE0(00) 153.7 i2s_duplex(010) 17.5 loopTask(11) 129.8 mmrt_w0(023) 302.9
+TASKS 537 ms: i2s_duplex(010) 19.3 thai_stt(11) 379.8 loopTask(11) 157.3 IDLE0(00) 184.2 mmrt_w0(023) 334.5
+TASKS 388 ms: loopTask(11) 131.3 thai_stt(11) 257.2 IDLE0(00) 134.6 i2s_duplex(010) 14.3 mmrt_w0(023) 240.2
+TASKS 421 ms: thai_stt(11) 429.7 IDLE0(00) 35.2 i2s_duplex(010) 12.1 mmrt_w0(023) 373.8
+PLAYED middle: 14153 ms after the end of the recording, 6.0 s of sound (voice, the text is that of 98560 of 95360 samples), last computing 7 + 397 + 16 ms, crc 4d1a4c84, free 198 KB inside, least 105 KB, 156 bytes of text
+TASKS 145 ms: thai_stt(11) 108.8 IDLE0(00) 64.5 loopTask(11) 44.1 i2s_duplex(010) 5.7 mmrt_w0(023) 74.8
+TASKS 131 ms: thai_stt(11) 116.1 IDLE0(00) 35.1 i2s_duplex(010) 4.3 loopTask(11) 14.2 mmrt_w0(023) 92.6
+TASKS 202 ms: thai_stt(11) 152.2 loopTask(11) 50.6 IDLE0(00) 71.5 i2s_duplex(010) 7.0 mmrt_w0(023) 124.5
+TASKS 196 ms: thai_stt(11) 143.2 IDLE0(00) 84.0 loopTask(11) 51.5 i2s_duplex(010) 6.7 mmrt_w0(023) 105.3
+TASKS 214 ms: thai_stt(11) 156.7 IDLE0(00) 74.4 i2s_duplex(010) 7.2 loopTask(11) 52.1 mmrt_w0(023) 133.4
+TASKS 230 ms: thai_stt(11) 180.9 IDLE0(00) 64.3 i2s_duplex(010) 7.9 loopTask(11) 43.8 mmrt_w0(023) 157.8
+TASKS 159 ms: loopTask(11) 38.0 thai_stt(11) 121.8 IDLE0(00) 45.0 i2s_duplex(010) 6.3 mmrt_w0(023) 108.5
+TASKS 227 ms: thai_stt(11) 225.3 loopTask(11) 3.2 IDLE0(00) 23.1 i2s_duplex(010) 7.4 mmrt_w0(023) 197.5
+TASKS 102 ms: thai_stt(11) 102.5 loopTask(11) 1.1 IDLE0(00) 11.0 i2s_duplex(010) 3.0 mmrt_w0(023) 88.9
+PLAYED long: 836 ms after the end of the recording, 3.6 s of sound (voice, the text is that of 47360 of 56960 samples), last computing 4 + 215 + 7 ms, crc e8d1e7ae, free 198 KB inside, least 104 KB, 81 bytes of text
+TASKS 123 ms: thai_stt(11) 97.3 IDLE0(00) 46.0 i2s_duplex(010) 4.6 loopTask(11) 24.0 mmrt_w0(023) 73.4
+TASKS 160 ms: thai_stt(11) 125.2 IDLE0(00) 59.6 i2s_duplex(010) 6.0 loopTask(11) 34.6 mmrt_w0(023) 94.4
+TASKS 181 ms: thai_stt(11) 144.6 IDLE0(00) 53.2 i2s_duplex(010) 6.5 loopTask(11) 30.4 mmrt_w0(023) 122.3
+TASKS 218 ms: thai_stt(11) 175.8 IDLE0(00) 62.4 i2s_duplex(010) 7.3 loopTask(11) 41.9 mmrt_w0(023) 148.2
+TASKS 268 ms: thai_stt(11) 209.8 IDLE0(00) 76.4 i2s_duplex(010) 9.6 loopTask(11) 49.7 mmrt_w0(023) 183.0
+TASKS 293 ms: loopTask(11) 50.3 thai_stt(11) 242.9 IDLE0(00) 71.8 i2s_duplex(010) 10.2 mmrt_w0(023) 212.0
+TASKS 173 ms: thai_stt(11) 135.0 loopTask(11) 38.8 IDLE0(00) 45.7 i2s_duplex(010) 6.6 mmrt_w0(023) 121.7
+TASKS 273 ms: thai_stt(11) 279.7 loopTask(11) 1.5 IDLE0(00) 26.8 i2s_duplex(010) 7.6 mmrt_w0(023) 238.6
+PLAYED middle-noise: 127 ms after the end of the recording, 3.6 s of sound (voice, the text is that of 60480 of 57280 samples), last computing 5 + 257 + 11 ms, crc d78771e9, free 198 KB inside, least 104 KB, 93 bytes of text
+TASKS 125 ms: thai_stt(11) 102.4 IDLE0(00) 47.7 i2s_duplex(010) 5.2 loopTask(11) 26.1 mmrt_w0(023) 73.1
+TASKS 137 ms: thai_stt(11) 123.3 IDLE0(00) 41.7 loopTask(11) 15.4 i2s_duplex(010) 4.2 mmrt_w0(023) 92.2
+TASKS 171 ms: thai_stt(11) 148.8 IDLE0(00) 44.3 i2s_duplex(010) 5.6 loopTask(11) 17.4 mmrt_w0(023) 121.1
+TASKS 219 ms: i2s_duplex(010) 7.4 thai_stt(11) 174.2 IDLE0(00) 64.2 loopTask(11) 41.7 mmrt_w0(023) 147.4
+TASKS 277 ms: thai_stt(11) 213.1 IDLE0(00) 83.1 i2s_duplex(010) 10.0 loopTask(11) 54.3 mmrt_w0(023) 184.9
+TASKS 311 ms: thai_stt(11) 252.5 loopTask(11) 59.0 IDLE0(00) 89.2 i2s_duplex(010) 10.9 mmrt_w0(023) 211.0
+TASKS 359 ms: i2s_duplex(010) 12.5 thai_stt(11) 281.4 loopTask(11) 77.1 IDLE0(00) 109.1 mmrt_w0(023) 237.3
+TASKS 383 ms: thai_stt(11) 302.6 IDLE0(00) 106.7 i2s_duplex(010) 14.4 loopTask(11) 76.6 mmrt_w0(023) 261.9
+TASKS 463 ms: thai_stt(11) 343.8 IDLE0(00) 146.7 i2s_duplex(010) 17.5 loopTask(11) 113.4 mmrt_w0(023) 299.8
+TASKS 562 ms: loopTask(11) 171.2 thai_stt(11) 390.7 IDLE0(00) 210.0 i2s_duplex(010) 21.1 mmrt_w0(023) 331.9
+TASKS 353 ms: thai_stt(11) 244.9 loopTask(11) 111.4 IDLE0(00) 114.9 i2s_duplex(010) 13.7 mmrt_w0(023) 224.3
+TASKS 434 ms: thai_stt(11) 431.6 loopTask(11) 2.7 IDLE0(00) 50.1 i2s_duplex(010) 13.0 mmrt_w0(023) 370.9
+PLAYED middle-noise: 14184 ms after the end of the recording, 5.9 s of sound (voice, the text is that of 97280 of 94080 samples), last computing 7 + 394 + 31 ms, crc 6954c400, free 198 KB inside, least 104 KB, 144 bytes of text
+TASKS 113 ms: thai_stt(11) 95.1 IDLE0(00) 38.0 i2s_duplex(010) 4.5 loopTask(11) 16.8 mmrt_w0(023) 71.5
+TASKS 171 ms: thai_stt(11) 127.2 IDLE0(00) 69.2 i2s_duplex(010) 6.1 loopTask(11) 43.7 mmrt_w0(023) 95.7
+TASKS 203 ms: loopTask(11) 47.5 thai_stt(11) 156.2 IDLE0(00) 73.8 i2s_duplex(010) 7.4 mmrt_w0(023) 122.8
+TASKS 234 ms: thai_stt(11) 181.9 IDLE0(00) 79.0 i2s_duplex(010) 8.1 loopTask(11) 52.0 mmrt_w0(023) 147.9
+TASKS 281 ms: thai_stt(11) 221.0 loopTask(11) 60.3 IDLE0(00) 87.5 i2s_duplex(010) 10.5 mmrt_w0(023) 183.1
+TASKS 226 ms: thai_stt(11) 234.6 loopTask(11) 1.4 IDLE0(00) 26.0 i2s_duplex(010) 7.0 mmrt_w0(023) 193.9
+TASKS 253 ms: thai_stt(11) 253.3 loopTask(11) 1.4 IDLE0(00) 29.1 i2s_duplex(010) 6.9 mmrt_w0(023) 218.0
+PLAYED long-noise: 922 ms after the end of the recording, 3.7 s of sound (voice, the text is that of 54400 of 58880 samples), last computing 4 + 235 + 12 ms, crc 0367a78e, free 198 KB inside, least 104 KB, 81 bytes of text
+TASKS 119 ms: thai_stt(11) 102.5 IDLE0(00) 41.5 i2s_duplex(010) 4.4 loopTask(11) 21.4 mmrt_w0(023) 73.0
+TASKS 147 ms: thai_stt(11) 120.5 IDLE0(00) 48.2 i2s_duplex(010) 5.0 loopTask(11) 27.3 mmrt_w0(023) 94.8
+TASKS 187 ms: thai_stt(11) 153.5 loopTask(11) 34.3 IDLE0(00) 59.1 i2s_duplex(010) 6.3 mmrt_w0(023) 121.6
+TASKS 206 ms: thai_stt(11) 164.6 IDLE0(00) 53.8 loopTask(11) 31.3 i2s_duplex(010) 7.0 mmrt_w0(023) 146.2
+TASKS 222 ms: thai_stt(11) 176.4 IDLE0(00) 57.5 i2s_duplex(010) 8.5 loopTask(11) 45.4 mmrt_w0(023) 156.8
+TASKS 221 ms: thai_stt(11) 226.4 loopTask(11) 1.1 IDLE0(00) 23.4 i2s_duplex(010) 6.4 mmrt_w0(023) 192.1
+TASKS 127 ms: thai_stt(11) 126.1 loopTask(11) 1.2 IDLE0(00) 11.9 i2s_duplex(010) 3.8 mmrt_w0(023) 112.1
+PLAYED short: 926 ms after the end of the recording, 3.5 s of sound (voice, the text is that of 45440 of 55360 samples), last computing 4 + 209 + 8 ms, crc 0f2ed638, free 198 KB inside, least 104 KB, 57 bytes of text
+TASKS 134 ms: loopTask(11) 34.8 thai_stt(11) 98.2 IDLE0(00) 55.9 i2s_duplex(010) 5.2 mmrt_w0(023) 73.9
+TASKS 139 ms: thai_stt(11) 117.2 IDLE0(00) 41.6 i2s_duplex(010) 5.1 loopTask(11) 17.8 mmrt_w0(023) 93.1
+TASKS 172 ms: thai_stt(11) 146.5 IDLE0(00) 44.7 i2s_duplex(010) 5.4 loopTask(11) 21.2 mmrt_w0(023) 121.9
+TASKS 202 ms: thai_stt(11) 168.4 IDLE0(00) 49.5 loopTask(11) 28.7 i2s_duplex(010) 7.0 mmrt_w0(023) 145.5
+TASKS 276 ms: thai_stt(11) 213.8 IDLE0(00) 82.6 i2s_duplex(010) 9.9 loopTask(11) 57.6 mmrt_w0(023) 183.5
+TASKS 304 ms: loopTask(11) 61.0 thai_stt(11) 242.6 IDLE0(00) 80.8 i2s_duplex(010) 11.4 mmrt_w0(023) 211.8
+TASKS 320 ms: thai_stt(11) 262.5 IDLE0(00) 71.5 i2s_duplex(010) 11.5 loopTask(11) 56.9 mmrt_w0(023) 237.0
+TASKS 283 ms: thai_stt(11) 282.0 loopTask(11) 2.4 IDLE0(00) 28.0 i2s_duplex(010) 8.0 mmrt_w0(023) 247.0
+PLAYED middle: 223 ms after the end of the recording, 3.7 s of sound (voice, the text is that of 63040 of 59840 samples), last computing 5 + 267 + 10 ms, crc 9e7d5a83, free 198 KB inside, least 104 KB, 93 bytes of text
+TASKS 127 ms: thai_stt(11) 102.2 IDLE0(00) 48.8 i2s_duplex(010) 5.1 loopTask(11) 27.3 mmrt_w0(023) 73.1
+TASKS 148 ms: loopTask(11) 26.7 thai_stt(11) 122.2 IDLE0(00) 49.9 i2s_duplex(010) 5.2 mmrt_w0(023) 93.9
+TASKS 169 ms: loopTask(11) 20.2 thai_stt(11) 149.6 IDLE0(00) 43.3 i2s_duplex(010) 5.7 mmrt_w0(023) 121.0
+TASKS 213 ms: thai_stt(11) 173.7 IDLE0(00) 58.6 i2s_duplex(010) 7.4 loopTask(11) 38.0 mmrt_w0(023) 146.9
+TASKS 252 ms: thai_stt(11) 205.8 IDLE0(00) 62.7 i2s_duplex(010) 8.5 loopTask(11) 35.1 mmrt_w0(023) 181.8
+TASKS 322 ms: loopTask(11) 75.6 thai_stt(11) 247.3 IDLE0(00) 97.9 i2s_duplex(010) 12.5 mmrt_w0(023) 212.6
+TASKS 343 ms: thai_stt(11) 267.5 IDLE0(00) 93.3 i2s_duplex(010) 12.6 loopTask(11) 65.6 mmrt_w0(023) 238.1
+TASKS 384 ms: thai_stt(11) 291.9 IDLE0(00) 109.0 i2s_duplex(010) 14.2 loopTask(11) 85.4 mmrt_w0(023) 261.8
+TASKS 429 ms: thai_stt(11) 335.6 IDLE0(00) 114.1 i2s_duplex(010) 15.6 loopTask(11) 85.0 mmrt_w0(023) 299.3
+TASKS 510 ms: thai_stt(11) 364.8 IDLE0(00) 163.1 i2s_duplex(010) 19.2 loopTask(11) 140.4 mmrt_w0(023) 327.8
+TASKS 491 ms: thai_stt(11) 331.2 loopTask(11) 159.9 IDLE0(00) 161.4 i2s_duplex(010) 18.5 mmrt_w0(023) 311.1
+TASKS 421 ms: thai_stt(11) 426.2 IDLE0(00) 36.5 i2s_duplex(010) 12.1 mmrt_w0(023) 373.4
+PLAYED middle: 14163 ms after the end of the recording, 6.0 s of sound (voice, the text is that of 98560 of 95360 samples), last computing 7 + 397 + 17 ms, crc 3a17051f, free 198 KB inside, least 104 KB, 156 bytes of text
+TASKS 138 ms: thai_stt(11) 98.3 IDLE0(00) 60.2 i2s_duplex(010) 5.4 loopTask(11) 39.2 mmrt_w0(023) 73.4
+TASKS 154 ms: loopTask(11) 34.7 thai_stt(11) 120.1 IDLE0(00) 54.5 i2s_duplex(010) 5.3 mmrt_w0(023) 95.2
+TASKS 198 ms: i2s_duplex(010) 6.6 thai_stt(11) 144.8 IDLE0(00) 68.1 loopTask(11) 46.5 mmrt_w0(023) 124.3
+TASKS 161 ms: thai_stt(11) 134.3 IDLE0(00) 54.2 i2s_duplex(010) 5.9 loopTask(11) 22.1 mmrt_w0(023) 101.9
+TASKS 198 ms: i2s_duplex(010) 6.6 thai_stt(11) 161.1 loopTask(11) 37.5 IDLE0(00) 58.8 mmrt_w0(023) 133.6
+TASKS 221 ms: thai_stt(11) 177.0 IDLE0(00) 57.7 i2s_duplex(010) 7.9 loopTask(11) 37.0 mmrt_w0(023) 155.4
+TASKS 139 ms: loopTask(11) 35.5 thai_stt(11) 104.3 IDLE0(00) 42.0 i2s_duplex(010) 5.6 mmrt_w0(023) 92.4
+TASKS 225 ms: thai_stt(11) 224.6 IDLE0(00) 22.0 i2s_duplex(010) 6.9 mmrt_w0(023) 196.1
+TASKS 130 ms: thai_stt(11) 130.8 IDLE0(00) 10.6 i2s_duplex(010) 3.4 mmrt_w0(023) 116.4
+PLAYED long: 840 ms after the end of the recording, 3.6 s of sound (voice, the text is that of 47040 of 56960 samples), last computing 4 + 213 + 7 ms, crc b726db13, free 198 KB inside, least 104 KB, 81 bytes of text
+TASKS 138 ms: thai_stt(11) 100.4 IDLE0(00) 60.0 i2s_duplex(010) 5.5 loopTask(11) 38.1 mmrt_w0(023) 73.6
+TASKS 155 ms: thai_stt(11) 119.8 IDLE0(00) 54.8 i2s_duplex(010) 5.4 loopTask(11) 30.0 mmrt_w0(023) 94.9
+TASKS 194 ms: thai_stt(11) 150.6 IDLE0(00) 63.7 i2s_duplex(010) 6.6 loopTask(11) 41.2 mmrt_w0(023) 123.7
+TASKS 233 ms: thai_stt(11) 178.0 loopTask(11) 55.9 IDLE0(00) 75.7 i2s_duplex(010) 8.3 mmrt_w0(023) 148.9
+TASKS 275 ms: loopTask(11) 55.0 thai_stt(11) 220.1 IDLE0(00) 82.7 i2s_duplex(010) 9.7 mmrt_w0(023) 183.6
+TASKS 281 ms: thai_stt(11) 242.1 loopTask(11) 39.4 IDLE0(00) 61.9 i2s_duplex(010) 10.3 mmrt_w0(023) 208.9
+TASKS 166 ms: thai_stt(11) 130.3 IDLE0(00) 37.1 i2s_duplex(010) 5.9 loopTask(11) 27.7 mmrt_w0(023) 124.3
+TASKS 274 ms: thai_stt(11) 272.7 loopTask(11) 2.7 IDLE0(00) 27.8 i2s_duplex(010) 7.6 mmrt_w0(023) 238.6
+PLAYED middle-noise: 107 ms after the end of the recording, 3.6 s of sound (voice, the text is that of 60480 of 57280 samples), last computing 5 + 257 + 11 ms, crc b6d01e29, free 198 KB inside, least 104 KB, 93 bytes of text
+TASKS 126 ms: loopTask(11) 27.7 thai_stt(11) 110.2 IDLE0(00) 49.3 i2s_duplex(010) 4.7 mmrt_w0(023) 73.0
+TASKS 142 ms: thai_stt(11) 124.2 IDLE0(00) 43.5 i2s_duplex(010) 5.0 loopTask(11) 17.5 mmrt_w0(023) 93.5
+TASKS 200 ms: thai_stt(11) 153.1 IDLE0(00) 69.7 loopTask(11) 44.8 i2s_duplex(010) 7.4 mmrt_w0(023) 123.9
+TASKS 227 ms: thai_stt(11) 172.6 IDLE0(00) 70.6 i2s_duplex(010) 8.4 loopTask(11) 49.5 mmrt_w0(023) 147.9
+TASKS 270 ms: thai_stt(11) 215.6 IDLE0(00) 77.4 i2s_duplex(010) 9.5 loopTask(11) 48.2 mmrt_w0(023) 183.1
+TASKS 313 ms: thai_stt(11) 249.9 IDLE0(00) 89.5 i2s_duplex(010) 11.7 loopTask(11) 61.0 mmrt_w0(023) 211.8
+TASKS 348 ms: thai_stt(11) 282.5 loopTask(11) 65.9 IDLE0(00) 99.3 i2s_duplex(010) 12.6 mmrt_w0(023) 236.1
+TASKS 388 ms: thai_stt(11) 297.6 IDLE0(00) 110.2 i2s_duplex(010) 14.1 loopTask(11) 79.7 mmrt_w0(023) 263.7
+TASKS 476 ms: thai_stt(11) 348.3 IDLE0(00) 158.1 i2s_duplex(010) 17.8 loopTask(11) 125.9 mmrt_w0(023) 300.0
+TASKS 553 ms: thai_stt(11) 382.0 IDLE0(00) 199.5 i2s_duplex(010) 20.2 loopTask(11) 165.8 mmrt_w0(023) 334.3
+TASKS 286 ms: loopTask(11) 95.6 thai_stt(11) 190.7 IDLE0(00) 96.7 i2s_duplex(010) 10.3 mmrt_w0(023) 180.0
+TASKS 433 ms: thai_stt(11) 434.3 IDLE0(00) 48.8 i2s_duplex(010) 12.8 mmrt_w0(023) 371.3
+PLAYED middle-noise: 14113 ms after the end of the recording, 5.9 s of sound (voice, the text is that of 97280 of 94080 samples), last computing 7 + 394 + 31 ms, crc 1ab8ddaa, free 198 KB inside, least 104 KB, 144 bytes of text
+TASKS 130 ms: thai_stt(11) 102.8 IDLE0(00) 51.4 i2s_duplex(010) 4.8 loopTask(11) 30.7 mmrt_w0(023) 73.8
+TASKS 160 ms: thai_stt(11) 118.3 IDLE0(00) 58.4 i2s_duplex(010) 6.1 loopTask(11) 33.3 mmrt_w0(023) 95.5
+TASKS 203 ms: thai_stt(11) 152.3 IDLE0(00) 72.2 loopTask(11) 47.5 i2s_duplex(010) 7.5 mmrt_w0(023) 123.3
+TASKS 225 ms: loopTask(11) 42.4 thai_stt(11) 182.4 IDLE0(00) 70.5 i2s_duplex(010) 7.9 mmrt_w0(023) 146.5
+TASKS 286 ms: loopTask(11) 74.8 thai_stt(11) 210.5 IDLE0(00) 91.0 i2s_duplex(010) 10.8 mmrt_w0(023) 184.3
+TASKS 226 ms: thai_stt(11) 226.1 IDLE0(00) 25.6 i2s_duplex(010) 6.3 mmrt_w0(023) 194.2
+TASKS 252 ms: thai_stt(11) 253.0 IDLE0(00) 28.3 i2s_duplex(010) 6.8 mmrt_w0(023) 217.9
+PLAYED long-noise: 912 ms after the end of the recording, 3.2 s of sound (voice, the text is that of 54400 of 51200 samples), last computing 4 + 235 + 12 ms, crc cfd6c88b, free 198 KB inside, least 104 KB, 81 bytes of text
+TASKS 134 ms: thai_stt(11) 106.0 IDLE0(00) 55.9 i2s_duplex(010) 5.5 loopTask(11) 34.7 mmrt_w0(023) 73.6
+TASKS 135 ms: thai_stt(11) 117.2 IDLE0(00) 37.1 i2s_duplex(010) 4.6 loopTask(11) 15.8 mmrt_w0(023) 93.2
+TASKS 194 ms: loopTask(11) 38.5 thai_stt(11) 155.2 IDLE0(00) 65.0 i2s_duplex(010) 6.5 mmrt_w0(023) 123.5
+TASKS 215 ms: thai_stt(11) 172.1 IDLE0(00) 61.9 i2s_duplex(010) 7.1 loopTask(11) 41.7 mmrt_w0(023) 147.0
+TASKS 211 ms: thai_stt(11) 215.1 loopTask(11) 1.1 IDLE0(00) 23.8 i2s_duplex(010) 5.8 mmrt_w0(023) 181.3
+TASKS 123 ms: thai_stt(11) 124.0 IDLE0(00) 9.7 i2s_duplex(010) 3.7 mmrt_w0(023) 110.6
+PLAYED short: 946 ms after the end of the recording, 3.3 s of sound (voice, the text is that of 42560 of 52480 samples), last computing 3 + 199 + 8 ms, crc e9d64531, free 198 KB inside, least 104 KB, 51 bytes of text
+TASKS 121 ms: thai_stt(11) 95.5 IDLE0(00) 44.2 i2s_duplex(010) 4.5 loopTask(11) 24.1 mmrt_w0(023) 72.3
+TASKS 143 ms: thai_stt(11) 117.2 IDLE0(00) 44.7 i2s_duplex(010) 4.7 loopTask(11) 21.9 mmrt_w0(023) 93.6
+TASKS 194 ms: thai_stt(11) 146.3 IDLE0(00) 64.3 i2s_duplex(010) 6.5 loopTask(11) 43.5 mmrt_w0(023) 123.2
+TASKS 231 ms: loopTask(11) 55.9 thai_stt(11) 176.1 IDLE0(00) 76.2 i2s_duplex(010) 8.3 mmrt_w0(023) 147.6
+TASKS 282 ms: thai_stt(11) 209.6 IDLE0(00) 86.9 i2s_duplex(010) 10.8 loopTask(11) 62.0 mmrt_w0(023) 184.3
+TASKS 302 ms: thai_stt(11) 229.0 IDLE0(00) 79.0 i2s_duplex(010) 11.0 loopTask(11) 58.8 mmrt_w0(023) 212.0
+TASKS 331 ms: loopTask(11) 68.9 thai_stt(11) 261.5 IDLE0(00) 83.9 i2s_duplex(010) 12.4 mmrt_w0(023) 235.7
+TASKS 281 ms: thai_stt(11) 283.4 IDLE0(00) 26.9 i2s_duplex(010) 7.7 mmrt_w0(023) 247.3
+PLAYED middle: 170 ms after the end of the recording, 3.7 s of sound (voice, the text is that of 63040 of 59840 samples), last computing 5 + 266 + 10 ms, crc 58bb7df4, free 198 KB inside, least 104 KB, 93 bytes of text
+TASKS 125 ms: thai_stt(11) 98.4 IDLE0(00) 47.3 i2s_duplex(010) 4.5 loopTask(11) 25.6 mmrt_w0(023) 73.2
+TASKS 162 ms: thai_stt(11) 125.1 IDLE0(00) 60.2 i2s_duplex(010) 6.1 loopTask(11) 37.7 mmrt_w0(023) 95.7
+TASKS 196 ms: thai_stt(11) 151.2 IDLE0(00) 66.1 i2s_duplex(010) 6.8 loopTask(11) 42.6 mmrt_w0(023) 124.1
+TASKS 229 ms: loopTask(11) 52.8 thai_stt(11) 177.1 IDLE0(00) 72.8 i2s_duplex(010) 8.2 mmrt_w0(023) 149.0
+TASKS 272 ms: loopTask(11) 53.2 thai_stt(11) 205.0 IDLE0(00) 80.6 i2s_duplex(010) 9.5 mmrt_w0(023) 182.9
+TASKS 289 ms: loopTask(11) 44.0 thai_stt(11) 245.5 IDLE0(00) 70.0 i2s_duplex(010) 10.4 mmrt_w0(023) 209.6
+TASKS 359 ms: thai_stt(11) 273.3 IDLE0(00) 109.2 i2s_duplex(010) 13.6 loopTask(11) 81.3 mmrt_w0(023) 237.0
+TASKS 390 ms: thai_stt(11) 294.9 IDLE0(00) 112.6 i2s_duplex(010) 14.8 loopTask(11) 90.4 mmrt_w0(023) 262.6
+TASKS 437 ms: thai_stt(11) 334.9 IDLE0(00) 123.0 i2s_duplex(010) 16.0 loopTask(11) 94.4 mmrt_w0(023) 298.0
+TASKS 495 ms: loopTask(11) 124.6 thai_stt(11) 370.9 IDLE0(00) 151.5 i2s_duplex(010) 18.3 mmrt_w0(023) 326.2
+TASKS 508 ms: thai_stt(11) 363.4 IDLE0(00) 161.2 i2s_duplex(010) 19.5 loopTask(11) 155.1 mmrt_w0(023) 328.4
+TASKS 421 ms: thai_stt(11) 427.9 IDLE0(00) 35.8 i2s_duplex(010) 12.2 mmrt_w0(023) 373.0
+PLAYED middle: 14210 ms after the end of the recording, 6.0 s of sound (voice, the text is that of 98560 of 95360 samples), last computing 7 + 397 + 17 ms, crc 0f5aec4a, free 198 KB inside, least 104 KB, 156 bytes of text
+TASKS 128 ms: thai_stt(11) 96.7 IDLE0(00) 50.7 loopTask(11) 29.2 i2s_duplex(010) 5.3 mmrt_w0(023) 73.1

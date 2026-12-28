@@ -1,0 +1,5 @@
+TIME 2026-12-27 23:32:27
+BENCH START esp32p4 v3.2 400 MHz, flash qio, words in PSRAM, weights in PSRAM, free 395 KB inside, then 167 KB (largest piece 88 KB), 21168 KB PSRAM, 5 clips, 7 runs
+LENGTHS round 1: 0 of 1016 wrong
+LENGTHS round 2: 0 of 1016 wrong
+BENCH DONE, least free 71 KB inside, 12162 KB PSRAM, stack left 10228

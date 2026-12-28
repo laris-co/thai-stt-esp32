@@ -1,0 +1,37 @@
+TIME 2026-12-27 21:46:29
+SOAK weights 0x3fca50c0 0x3fcb1280, sound 0x3fcad140 0x3fcb9300, results 0x3fcebbc0 0x3fcecc40
+SOAK engine's   taps 20, near: 86797 + 86868 times, wrong 0 + 0 (0 + 0 words)
+SOAK no irq     taps 20, near: 86776 + 86843 times, wrong 0 + 0 (0 + 0 words)
+SOAK core 0     taps 20, near: 107567 + 0 times, wrong 0 + 0 (0 + 0 words)
+SOAK core 1     taps 20, near: 0 + 107636 times, wrong 0 + 0 (0 + 0 words)
+SOAK as it is   taps 20, near: 87580 + 87654 times, wrong 3 + 0 (3 + 0 words)
+SOAK   core 0: set 14 byte 10 is -4, not -3; a moment later the same
+SOAK in IRAM    taps 20, near: 95583 + 95625 times, wrong 178 + 0 (210 + 0 words)
+SOAK   core 0: set 5 byte 58 is 15, not 7; a moment later the same
+SOAK nop/2      taps 20, near: 88060 + 88135 times, wrong 0 + 0 (0 + 0 words)
+SOAK nop/4      taps 20, near: 87253 + 87309 times, wrong 0 + 0 (0 + 0 words)
+SOAK nop/8      taps 20, near: 89780 + 89860 times, wrong 9 + 0 (9 + 0 words)
+SOAK   core 0: set 6 byte 10 is 9, not -3; a moment later the same
+SOAK nop inside taps 20, near: 79640 + 79703 times, wrong 0 + 0 (0 + 0 words)
+SOAK x by mul   taps 20, near: 93106 + 93185 times, wrong 6 + 0 (7 + 0 words)
+SOAK   core 0: set 1 byte 74 is 13, not 9; a moment later the same
+SOAK 4 regs     taps 20, near: 89555 + 89630 times, wrong 0 + 0 (0 + 0 words)
+SOAK 160 MHz    taps 20, near: 60300 + 60363 times, wrong 0 + 0 (0 + 0 words)
+SOAK engine's   taps 33, near: 67554 + 67573 times, wrong 0 + 0 (0 + 0 words)
+SOAK no irq     taps 33, near: 67435 + 67454 times, wrong 1 + 0 (1 + 0 words)
+SOAK   core 0: set 8 byte 26 is -40, not -39; a moment later the same
+SOAK core 0     taps 33, near: 86728 + 0 times, wrong 0 + 0 (0 + 0 words)
+SOAK core 1     taps 33, near: 0 + 86784 times, wrong 0 + 0 (0 + 0 words)
+SOAK as it is   taps 33, near: 70683 + 70687 times, wrong 0 + 0 (0 + 0 words)
+SOAK in IRAM    taps 33, near: 79320 + 79272 times, wrong 170 + 0 (219 + 0 words)
+SOAK   core 0: set 4 byte 42 is -42, not -40; a moment later the same
+SOAK nop/2      taps 33, near: 63687 + 63706 times, wrong 0 + 0 (0 + 0 words)
+SOAK nop/4      taps 33, near: 68913 + 68916 times, wrong 1 + 0 (1 + 0 words)
+SOAK   core 0: set 5 byte 42 is -28, not -32; a moment later the same
+SOAK nop/8      taps 33, near: 69768 + 69776 times, wrong 1 + 0 (1 + 0 words)
+SOAK   core 0: set 14 byte 10 is -4, not -10; a moment later the same
+SOAK nop inside taps 33, near: 66457 + 66474 times, wrong 0 + 0 (0 + 0 words)
+SOAK x by mul   taps 33, near: 68703 + 68724 times, wrong 0 + 0 (0 + 0 words)
+SOAK 4 regs     taps 33, near: 68723 + 68728 times, wrong 0 + 0 (0 + 0 words)
+SOAK 160 MHz    taps 33, near: 46111 + 46141 times, wrong 0 + 0 (0 + 0 words)
+BENCH DONE

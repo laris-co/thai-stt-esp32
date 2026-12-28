@@ -1,0 +1,168 @@
+TIME 2026-12-27 23:41:07
+TASKS 73 ms: stt(12) 80.7 IDLE0(00) 18.5 mic(05) 1.5 taskLVGL(14) 7.2 mmrt_w0(023) 50.0 esp_timer(022) 2.9
+TASKS 88 ms: stt(12) 83.1 IDLE0(00) 15.8 mic(05) 2.4 taskLVGL(14) 3.4 mmrt_w0(023) 66.3 esp_timer(022) 3.4
+TASKS 117 ms: stt(12) 100.5 IDLE0(00) 28.4 taskLVGL(14) 5.0 mic(05) 2.8 mmrt_w0(023) 82.7 esp_timer(022) 3.9
+TASKS 135 ms: stt(12) 122.2 IDLE0(00) 27.0 mic(05) 3.8 taskLVGL(14) 5.2 mmrt_w0(023) 100.0 esp_timer(022) 4.1
+TASKS 164 ms: stt(12) 137.9 IDLE0(00) 39.7 mic(05) 4.1 taskLVGL(14) 9.4 mmrt_w0(023) 116.7 esp_timer(022) 4.5
+TASKS 160 ms: stt(12) 141.3 IDLE0(00) 28.3 mic(05) 4.1 taskLVGL(14) 7.4 mmrt_w0(023) 123.4 esp_timer(022) 4.4
+TASKS 183 ms: stt(12) 167.5 IDLE0(00) 33.2 taskLVGL(14) 11.8 mic(05) 4.5 mmrt_w0(023) 141.6 esp_timer(022) 4.6
+PLAYED short: 1015 ms after the end of the recording, 3.5 s of sound (voice, the text is that of 53440 of 55360 samples), last computing 9 + 160 + 15 ms, crc 46164496, free 235 KB inside, least 88 KB, 51 bytes of text
+TASKS 72 ms: stt(12) 77.3 IDLE0(00) 18.2 mic(05) 1.5 taskLVGL(14) 6.8 mmrt_w0(023) 50.1 esp_timer(022) 2.9
+TASKS 96 ms: stt(12) 80.6 IDLE0(00) 23.9 mic(05) 2.0 taskLVGL(14) 3.3 mmrt_w0(023) 66.2 esp_timer(022) 3.5
+TASKS 113 ms: stt(12) 98.1 IDLE0(00) 24.0 taskLVGL(14) 8.8 mic(05) 3.3 mmrt_w0(023) 82.8 esp_timer(022) 3.9
+TASKS 133 ms: stt(12) 122.1 IDLE0(00) 26.8 mic(05) 3.5 taskLVGL(14) 10.2 mmrt_w0(023) 99.3 esp_timer(022) 4.3
+TASKS 158 ms: stt(12) 125.8 IDLE0(00) 34.2 mic(05) 4.0 taskLVGL(14) 9.5 mmrt_w0(023) 116.0 esp_timer(022) 4.4
+TASKS 174 ms: stt(12) 153.0 IDLE0(00) 31.1 mic(05) 4.6 taskLVGL(14) 10.5 mmrt_w0(023) 133.4 esp_timer(022) 4.5
+TASKS 197 ms: stt(12) 170.8 IDLE0(00) 34.8 mic(05) 5.1 taskLVGL(14) 14.3 mmrt_w0(023) 151.5 esp_timer(022) 5.0
+TASKS 203 ms: stt(12) 187.0 IDLE0(00) 31.2 taskLVGL(14) 7.4 mic(05) 5.0 mmrt_w0(023) 162.8 esp_timer(022) 4.9
+PLAYED middle: 89 ms after the end of the recording, 3.7 s of sound (voice, the text is that of 63040 of 59840 samples), last computing 10 + 184 + 10 ms, crc ab03dff5, free 234 KB inside, least 78 KB, 93 bytes of text
+TASKS 74 ms: stt(12) 72.3 IDLE0(00) 19.8 mic(05) 1.8 taskLVGL(14) 5.1 mmrt_w0(023) 50.0 esp_timer(022) 2.9
+TASKS 94 ms: stt(12) 82.8 IDLE0(00) 23.0 mic(05) 2.3 taskLVGL(14) 5.9 mmrt_w0(023) 66.1 esp_timer(022) 3.6
+TASKS 116 ms: stt(12) 93.9 IDLE0(00) 25.4 taskLVGL(14) 11.5 mic(05) 3.3 mmrt_w0(023) 82.9 esp_timer(022) 3.9
+TASKS 136 ms: stt(12) 120.5 IDLE0(00) 30.3 mic(05) 3.1 taskLVGL(14) 10.8 mmrt_w0(023) 99.4 esp_timer(022) 4.1
+TASKS 164 ms: stt(12) 133.6 IDLE0(00) 39.7 mic(05) 4.5 taskLVGL(14) 11.6 mmrt_w0(023) 116.2 esp_timer(022) 4.5
+TASKS 189 ms: stt(12) 173.2 IDLE0(00) 47.2 taskLVGL(14) 15.0 mic(05) 4.8 mmrt_w0(023) 133.3 esp_timer(022) 4.9
+TASKS 213 ms: stt(12) 174.8 IDLE0(00) 52.4 mic(05) 5.6 taskLVGL(14) 15.9 mmrt_w0(023) 151.0 esp_timer(022) 4.9
+TASKS 223 ms: stt(12) 203.1 IDLE0(00) 42.8 taskLVGL(14) 16.1 mic(05) 5.8 mmrt_w0(023) 169.8 esp_timer(022) 5.4
+TASKS 257 ms: stt(12) 216.2 IDLE0(00) 56.9 mic(05) 6.6 taskLVGL(14) 19.0 mmrt_w0(023) 189.0 esp_timer(022) 5.4
+TASKS 281 ms: stt(12) 242.4 IDLE0(00) 63.0 mic(05) 6.7 taskLVGL(14) 27.7 mmrt_w0(023) 206.3 esp_timer(022) 5.7
+TASKS 291 ms: stt(12) 247.2 IDLE0(00) 53.6 mic(05) 7.7 taskLVGL(14) 20.9 mmrt_w0(023) 224.7 esp_timer(022) 6.0
+TASKS 312 ms: stt(12) 287.8 IDLE0(00) 55.1 mic(05) 8.5 taskLVGL(14) 20.5 mmrt_w0(023) 242.9 esp_timer(022) 6.1
+PLAYED middle: 14023 ms after the end of the recording, 6.0 s of sound (voice, the text is that of 98560 of 95360 samples), last computing 16 + 274 + 22 ms, crc accfdfa4, free 234 KB inside, least 78 KB, 153 bytes of text
+TASKS 73 ms: stt(12) 70.0 IDLE0(00) 19.0 taskLVGL(14) 8.0 mic(05) 1.5 mmrt_w0(023) 50.1 esp_timer(022) 2.9
+TASKS 88 ms: stt(12) 83.0 IDLE0(00) 16.7 taskLVGL(14) 4.7 mic(05) 2.2 mmrt_w0(023) 66.1 esp_timer(022) 3.5
+TASKS 111 ms: stt(12) 93.5 IDLE0(00) 22.1 mic(05) 2.3 taskLVGL(14) 5.6 mmrt_w0(023) 82.6 esp_timer(022) 3.6
+TASKS 118 ms: stt(12) 96.5 IDLE0(00) 39.4 mic(05) 3.1 taskLVGL(14) 10.9 mmrt_w0(023) 72.1 esp_timer(022) 3.8
+TASKS 123 ms: stt(12) 99.7 IDLE0(00) 28.3 mic(05) 3.2 taskLVGL(14) 11.6 mmrt_w0(023) 88.6 esp_timer(022) 3.8
+TASKS 148 ms: taskLVGL(14) 17.9 stt(12) 130.4 IDLE0(00) 35.6 mic(05) 3.8 mmrt_w0(023) 105.6 esp_timer(022) 4.1
+TASKS 161 ms: stt(12) 138.0 IDLE0(00) 30.7 mic(05) 4.0 taskLVGL(14) 17.0 mmrt_w0(023) 122.0 esp_timer(022) 4.8
+TASKS 173 ms: stt(12) 165.7 IDLE0(00) 37.5 mic(05) 4.3 taskLVGL(14) 18.5 mmrt_w0(023) 127.8 esp_timer(022) 4.4
+TASKS 192 ms: stt(12) 165.1 IDLE0(00) 36.4 mic(05) 4.5 taskLVGL(14) 16.4 mmrt_w0(023) 146.2 esp_timer(022) 5.3
+PLAYED long: 904 ms after the end of the recording, 3.6 s of sound (voice, the text is that of 55360 of 56960 samples), last computing 9 + 176 + 7 ms, crc 6c55976d, free 234 KB inside, least 78 KB, 81 bytes of text
+TASKS 73 ms: stt(12) 70.1 IDLE0(00) 19.2 mic(05) 1.8 taskLVGL(14) 6.8 mmrt_w0(023) 50.2 esp_timer(022) 2.9
+TASKS 98 ms: stt(12) 79.5 IDLE0(00) 26.0 mic(05) 2.7 taskLVGL(14) 3.4 mmrt_w0(023) 66.4 esp_timer(022) 3.5
+TASKS 113 ms: stt(12) 103.5 IDLE0(00) 24.8 taskLVGL(14) 8.9 mic(05) 2.4 mmrt_w0(023) 82.6 esp_timer(022) 3.9
+TASKS 139 ms: taskLVGL(14) 14.9 stt(12) 124.9 IDLE0(00) 32.7 mic(05) 3.7 mmrt_w0(023) 99.6 esp_timer(022) 4.0
+TASKS 167 ms: stt(12) 133.6 IDLE0(00) 42.7 mic(05) 4.5 taskLVGL(14) 14.6 mmrt_w0(023) 116.1 esp_timer(022) 4.6
+TASKS 179 ms: stt(12) 145.6 IDLE0(00) 36.3 mic(05) 4.7 taskLVGL(14) 13.2 mmrt_w0(023) 133.8 esp_timer(022) 4.7
+TASKS 164 ms: stt(12) 151.1 IDLE0(00) 25.4 mic(05) 4.2 taskLVGL(14) 13.8 mmrt_w0(023) 131.5 esp_timer(022) 3.8
+TASKS 206 ms: stt(12) 184.2 IDLE0(00) 39.7 taskLVGL(14) 15.1 mic(05) 5.2 mmrt_w0(023) 156.6 esp_timer(022) 5.0
+PLAYED long: 11640 ms after the end of the recording, 3.6 s of sound (voice, the text is that of 60480 of 57280 samples), last computing 10 + 184 + 13 ms, crc e73a4461, free 234 KB inside, least 78 KB, 93 bytes of text
+TASKS 71 ms: stt(12) 78.1 IDLE0(00) 17.3 mic(05) 1.7 taskLVGL(14) 5.2 mmrt_w0(023) 50.0 esp_timer(022) 3.1
+TASKS 106 ms: stt(12) 80.0 IDLE0(00) 34.2 mic(05) 2.7 taskLVGL(14) 5.4 mmrt_w0(023) 66.2 esp_timer(022) 3.8
+TASKS 125 ms: stt(12) 101.8 IDLE0(00) 34.9 taskLVGL(14) 11.6 mic(05) 2.7 mmrt_w0(023) 84.0 esp_timer(022) 3.9
+TASKS 139 ms: stt(12) 129.7 IDLE0(00) 33.2 mic(05) 3.2 taskLVGL(14) 9.6 mmrt_w0(023) 99.5 esp_timer(022) 4.0
+TASKS 186 ms: stt(12) 134.4 IDLE0(00) 60.7 mic(05) 4.5 taskLVGL(14) 14.6 mmrt_w0(023) 116.4 esp_timer(022) 4.9
+TASKS 215 ms: stt(12) 177.2 IDLE0(00) 71.4 taskLVGL(14) 15.1 mic(05) 5.4 mmrt_w0(023) 133.7 esp_timer(022) 5.1
+TASKS 241 ms: stt(12) 219.3 IDLE0(00) 79.5 mic(05) 6.3 taskLVGL(14) 15.9 mmrt_w0(023) 151.0 esp_timer(022) 5.2
+TASKS 259 ms: stt(12) 231.7 IDLE0(00) 76.1 mic(05) 6.1 taskLVGL(14) 20.5 mmrt_w0(023) 170.4 esp_timer(022) 5.8
+TASKS 283 ms: taskLVGL(14) 18.5 stt(12) 214.2 IDLE0(00) 82.5 mic(05) 6.7 mmrt_w0(023) 188.6 esp_timer(022) 6.1
+TASKS 322 ms: stt(12) 262.0 IDLE0(00) 103.2 taskLVGL(14) 27.0 mic(05) 7.7 mmrt_w0(023) 205.2 esp_timer(022) 6.3
+TASKS 352 ms: stt(12) 312.6 IDLE0(00) 112.8 mic(05) 8.2 taskLVGL(14) 33.7 mmrt_w0(023) 225.0 esp_timer(022) 6.9
+TASKS 372 ms: stt(12) 337.8 IDLE0(00) 115.2 mic(05) 8.8 taskLVGL(14) 30.0 mmrt_w0(023) 241.0 esp_timer(022) 7.0
+PLAYED middle-noise: 14032 ms after the end of the recording, 5.9 s of sound (voice, the text is that of 97280 of 94080 samples), last computing 16 + 275 + 81 ms, crc 3deabbea, free 234 KB inside, least 78 KB, 144 bytes of text
+TASKS 76 ms: stt(12) 80.9 IDLE0(00) 21.8 mic(05) 1.8 taskLVGL(14) 10.7 mmrt_w0(023) 50.1 esp_timer(022) 2.9
+TASKS 109 ms: taskLVGL(14) 12.7 stt(12) 96.6 IDLE0(00) 37.7 mic(05) 2.1 mmrt_w0(023) 66.2 esp_timer(022) 3.6
+TASKS 124 ms: stt(12) 90.3 IDLE0(00) 34.7 taskLVGL(14) 13.1 mic(05) 3.0 mmrt_w0(023) 82.7 esp_timer(022) 4.0
+TASKS 164 ms: stt(12) 134.5 IDLE0(00) 56.5 mic(05) 4.0 taskLVGL(14) 18.8 mmrt_w0(023) 99.6 esp_timer(022) 4.4
+TASKS 168 ms: stt(12) 134.4 IDLE0(00) 43.5 mic(05) 4.4 taskLVGL(14) 18.5 mmrt_w0(023) 116.6 esp_timer(022) 4.5
+TASKS 179 ms: stt(12) 152.1 IDLE0(00) 44.3 mic(05) 4.8 taskLVGL(14) 17.3 mmrt_w0(023) 126.4 esp_timer(022) 4.5
+TASKS 195 ms: stt(12) 161.0 IDLE0(00) 41.8 mic(05) 4.9 taskLVGL(14) 10.8 mmrt_w0(023) 143.6 esp_timer(022) 5.2
+PLAYED long-noise: 900 ms after the end of the recording, 3.2 s of sound (voice, the text is that of 54400 of 51200 samples), last computing 9 + 168 + 19 ms, crc 95cabbfc, free 234 KB inside, least 78 KB, 72 bytes of text
+TASKS 74 ms: stt(12) 63.5 IDLE0(00) 19.8 mic(05) 1.6 taskLVGL(14) 8.6 mmrt_w0(023) 50.2 esp_timer(022) 3.0
+TASKS 93 ms: stt(12) 83.0 IDLE0(00) 20.7 mic(05) 2.4 taskLVGL(14) 9.1 mmrt_w0(023) 66.2 esp_timer(022) 3.6
+TASKS 124 ms: stt(12) 96.9 IDLE0(00) 33.8 mic(05) 3.3 taskLVGL(14) 10.8 mmrt_w0(023) 82.9 esp_timer(022) 4.0
+TASKS 143 ms: taskLVGL(14) 12.9 stt(12) 130.8 IDLE0(00) 36.8 mic(05) 3.9 mmrt_w0(023) 99.4 esp_timer(022) 4.1
+TASKS 171 ms: stt(12) 126.9 IDLE0(00) 45.9 mic(05) 4.1 taskLVGL(14) 15.1 mmrt_w0(023) 115.9 esp_timer(022) 5.1
+TASKS 166 ms: stt(12) 144.7 IDLE0(00) 34.4 taskLVGL(14) 13.7 mic(05) 4.2 mmrt_w0(023) 124.2 esp_timer(022) 4.5
+TASKS 183 ms: stt(12) 164.8 IDLE0(00) 31.2 taskLVGL(14) 10.8 mic(05) 4.5 mmrt_w0(023) 142.6 esp_timer(022) 5.2
+PLAYED short: 985 ms after the end of the recording, 3.5 s of sound (voice, the text is that of 53440 of 55360 samples), last computing 9 + 166 + 8 ms, crc ffb77355, free 234 KB inside, least 78 KB, 57 bytes of text
+TASKS 73 ms: stt(12) 81.2 IDLE0(00) 17.3 mic(05) 2.1 taskLVGL(14) 6.6 mmrt_w0(023) 50.1 esp_timer(022) 2.9
+TASKS 101 ms: stt(12) 82.3 IDLE0(00) 29.3 taskLVGL(14) 8.9 mic(05) 2.6 mmrt_w0(023) 66.4 esp_timer(022) 3.6
+TASKS 113 ms: stt(12) 103.6 IDLE0(00) 24.3 mic(05) 3.2 taskLVGL(14) 7.8 mmrt_w0(023) 82.7 esp_timer(022) 3.7
+TASKS 132 ms: stt(12) 116.5 IDLE0(00) 25.5 mic(05) 3.3 taskLVGL(14) 8.9 mmrt_w0(023) 99.5 esp_timer(022) 4.1
+TASKS 159 ms: stt(12) 124.2 IDLE0(00) 35.6 mic(05) 4.2 taskLVGL(14) 8.9 mmrt_w0(023) 115.9 esp_timer(022) 4.4
+TASKS 176 ms: stt(12) 144.7 IDLE0(00) 32.8 mic(05) 4.8 taskLVGL(14) 13.5 mmrt_w0(023) 134.1 esp_timer(022) 4.7
+TASKS 190 ms: stt(12) 174.9 IDLE0(00) 29.6 taskLVGL(14) 6.8 mic(05) 5.3 mmrt_w0(023) 151.0 esp_timer(022) 4.7
+TASKS 216 ms: taskLVGL(14) 19.5 stt(12) 196.8 IDLE0(00) 43.2 mic(05) 5.2 mmrt_w0(023) 163.4 esp_timer(022) 5.1
+PLAYED middle: 110 ms after the end of the recording, 3.8 s of sound (voice, the text is that of 63360 of 60160 samples), last computing 10 + 193 + 13 ms, crc 3f30407c, free 234 KB inside, least 78 KB, 93 bytes of text
+TASKS 75 ms: stt(12) 65.3 IDLE0(00) 20.7 taskLVGL(14) 6.5 mic(05) 2.2 mmrt_w0(023) 50.0 esp_timer(022) 3.1
+TASKS 95 ms: stt(12) 83.1 IDLE0(00) 23.2 taskLVGL(14) 6.4 mic(05) 2.7 mmrt_w0(023) 66.3 esp_timer(022) 3.4
+TASKS 113 ms: stt(12) 102.7 IDLE0(00) 24.1 mic(05) 3.2 taskLVGL(14) 8.7 mmrt_w0(023) 82.8 esp_timer(022) 3.8
+TASKS 133 ms: stt(12) 116.6 IDLE0(00) 27.2 mic(05) 3.3 taskLVGL(14) 8.7 mmrt_w0(023) 99.5 esp_timer(022) 4.1
+TASKS 165 ms: stt(12) 134.1 IDLE0(00) 40.1 mic(05) 4.4 taskLVGL(14) 11.2 mmrt_w0(023) 116.0 esp_timer(022) 4.5
+TASKS 180 ms: stt(12) 153.3 IDLE0(00) 37.6 mic(05) 5.2 taskLVGL(14) 7.8 mmrt_w0(023) 133.5 esp_timer(022) 4.7
+TASKS 209 ms: stt(12) 174.9 IDLE0(00) 47.9 taskLVGL(14) 9.7 mic(05) 5.7 mmrt_w0(023) 151.0 esp_timer(022) 4.8
+TASKS 218 ms: stt(12) 204.8 IDLE0(00) 37.4 mic(05) 5.3 taskLVGL(14) 10.3 mmrt_w0(023) 170.6 esp_timer(022) 5.2
+TASKS 256 ms: stt(12) 223.6 IDLE0(00) 56.5 mic(05) 6.2 taskLVGL(14) 18.6 mmrt_w0(023) 187.9 esp_timer(022) 5.7
+TASKS 275 ms: stt(12) 253.1 IDLE0(00) 57.7 taskLVGL(14) 21.0 mic(05) 7.3 mmrt_w0(023) 205.4 esp_timer(022) 5.7
+TASKS 292 ms: stt(12) 248.6 IDLE0(00) 55.1 taskLVGL(14) 20.8 mic(05) 7.4 mmrt_w0(023) 224.6 esp_timer(022) 5.9
+TASKS 68 ms: mic(05) 1.0 stt(12) 64.1 IDLE0(00) 17.9 taskLVGL(14) 1.4 mmrt_w0(023) 47.9 esp_timer(022) 1.4
+TASKS 321 ms: stt(12) 297.0 IDLE0(00) 61.7 taskLVGL(14) 27.6 mic(05) 8.2 mmrt_w0(023) 245.4 esp_timer(022) 6.4
+PLAYED middle: 14050 ms after the end of the recording, 6.0 s of sound (voice, the text is that of 98880 of 95680 samples), last computing 21 + 281 + 19 ms, crc 0540c567, free 234 KB inside, least 78 KB, 156 bytes of text
+TASKS 74 ms: taskLVGL(14) 8.7 stt(12) 78.3 IDLE0(00) 19.8 mic(05) 1.7 mmrt_w0(023) 50.3 esp_timer(022) 2.9
+TASKS 93 ms: stt(12) 82.9 IDLE0(00) 21.3 taskLVGL(14) 9.7 mic(05) 2.5 mmrt_w0(023) 66.2 esp_timer(022) 3.7
+TASKS 112 ms: stt(12) 95.5 IDLE0(00) 23.2 mic(05) 3.3 taskLVGL(14) 5.3 mmrt_w0(023) 82.4 esp_timer(022) 3.8
+TASKS 124 ms: stt(12) 104.1 IDLE0(00) 45.4 mic(05) 3.4 taskLVGL(14) 17.3 mmrt_w0(023) 72.3 esp_timer(022) 3.9
+TASKS 129 ms: stt(12) 102.4 IDLE0(00) 34.5 mic(05) 3.0 taskLVGL(14) 17.7 mmrt_w0(023) 88.4 esp_timer(022) 4.0
+TASKS 143 ms: mic(05) 3.3 stt(12) 123.0 IDLE0(00) 30.4 taskLVGL(14) 11.2 mmrt_w0(023) 105.4 esp_timer(022) 4.2
+TASKS 163 ms: stt(12) 138.9 IDLE0(00) 33.6 taskLVGL(14) 19.5 mic(05) 3.9 mmrt_w0(023) 121.9 esp_timer(022) 4.5
+TASKS 171 ms: stt(12) 165.7 IDLE0(00) 34.9 taskLVGL(14) 16.1 mic(05) 4.4 mmrt_w0(023) 127.7 esp_timer(022) 4.5
+TASKS 195 ms: stt(12) 169.7 IDLE0(00) 39.2 mic(05) 4.7 taskLVGL(14) 18.7 mmrt_w0(023) 146.2 esp_timer(022) 4.9
+PLAYED long: 919 ms after the end of the recording, 3.6 s of sound (voice, the text is that of 55360 of 56960 samples), last computing 9 + 179 + 7 ms, crc 0a809ecf, free 234 KB inside, least 78 KB, 81 bytes of text
+TASKS 71 ms: stt(12) 63.4 IDLE0(00) 16.9 taskLVGL(14) 5.3 mic(05) 1.7 mmrt_w0(023) 50.2 esp_timer(022) 2.9
+TASKS 108 ms: stt(12) 90.9 IDLE0(00) 35.5 mic(05) 2.2 taskLVGL(14) 8.4 mmrt_w0(023) 66.2 esp_timer(022) 3.8
+TASKS 116 ms: stt(12) 100.9 IDLE0(00) 25.8 mic(05) 3.5 taskLVGL(14) 11.5 mmrt_w0(023) 83.6 esp_timer(022) 4.1
+TASKS 134 ms: stt(12) 112.8 IDLE0(00) 28.0 mic(05) 3.5 taskLVGL(14) 11.1 mmrt_w0(023) 99.5 esp_timer(022) 4.0
+TASKS 167 ms: stt(12) 150.5 IDLE0(00) 42.1 taskLVGL(14) 12.8 mic(05) 4.6 mmrt_w0(023) 116.1 esp_timer(022) 4.6
+TASKS 177 ms: stt(12) 153.0 IDLE0(00) 34.2 taskLVGL(14) 11.9 mic(05) 4.1 mmrt_w0(023) 133.7 esp_timer(022) 4.6
+TASKS 166 ms: stt(12) 154.7 IDLE0(00) 24.2 taskLVGL(14) 11.3 mic(05) 4.5 mmrt_w0(023) 133.9 esp_timer(022) 3.8
+TASKS 206 ms: stt(12) 195.5 IDLE0(00) 39.4 taskLVGL(14) 14.7 mic(05) 5.2 mmrt_w0(023) 157.1 esp_timer(022) 4.8
+PLAYED middle-noise: 9 ms after the end of the recording, 3.6 s of sound (voice, the text is that of 60480 of 57280 samples), last computing 10 + 183 + 13 ms, crc d78771e9, free 234 KB inside, least 78 KB, 93 bytes of text
+TASKS 73 ms: stt(12) 68.3 IDLE0(00) 17.6 mic(05) 1.8 taskLVGL(14) 6.5 mmrt_w0(023) 50.3 esp_timer(022) 2.7
+TASKS 107 ms: stt(12) 93.0 IDLE0(00) 33.5 taskLVGL(14) 8.3 mic(05) 2.8 mmrt_w0(023) 66.4 esp_timer(022) 3.7
+TASKS 123 ms: stt(12) 110.2 IDLE0(00) 33.4 mic(05) 2.7 taskLVGL(14) 9.1 mmrt_w0(023) 82.7 esp_timer(022) 3.9
+TASKS 138 ms: stt(12) 113.3 IDLE0(00) 30.9 mic(05) 3.7 taskLVGL(14) 8.6 mmrt_w0(023) 99.6 esp_timer(022) 4.2
+TASKS 181 ms: stt(12) 134.4 IDLE0(00) 56.7 mic(05) 4.6 taskLVGL(14) 12.5 mmrt_w0(023) 116.3 esp_timer(022) 4.7
+TASKS 218 ms: stt(12) 200.4 IDLE0(00) 73.6 mic(05) 5.1 taskLVGL(14) 14.8 mmrt_w0(023) 134.1 esp_timer(022) 5.1
+TASKS 243 ms: stt(12) 204.9 IDLE0(00) 80.7 mic(05) 5.7 taskLVGL(14) 14.4 mmrt_w0(023) 151.5 esp_timer(022) 5.5
+TASKS 254 ms: stt(12) 216.2 IDLE0(00) 73.1 mic(05) 6.1 taskLVGL(14) 17.9 mmrt_w0(023) 170.2 esp_timer(022) 5.6
+TASKS 284 ms: stt(12) 215.0 IDLE0(00) 83.8 mic(05) 7.0 taskLVGL(14) 18.4 mmrt_w0(023) 188.0 esp_timer(022) 5.8
+TASKS 321 ms: stt(12) 289.6 IDLE0(00) 101.8 mic(05) 8.1 taskLVGL(14) 25.5 mmrt_w0(023) 205.8 esp_timer(022) 6.3
+TASKS 342 ms: stt(12) 293.1 IDLE0(00) 103.3 mic(05) 7.7 taskLVGL(14) 26.2 mmrt_w0(023) 225.1 esp_timer(022) 6.6
+TASKS 381 ms: stt(12) 335.8 IDLE0(00) 124.4 mic(05) 9.1 taskLVGL(14) 37.4 mmrt_w0(023) 240.6 esp_timer(022) 7.2
+PLAYED middle-noise: 14028 ms after the end of the recording, 5.9 s of sound (voice, the text is that of 97280 of 94080 samples), last computing 21 + 273 + 87 ms, crc 6954c400, free 234 KB inside, least 78 KB, 144 bytes of text
+TASKS 74 ms: stt(12) 78.7 IDLE0(00) 19.6 mic(05) 2.3 taskLVGL(14) 8.5 mmrt_w0(023) 50.1 esp_timer(022) 3.0
+TASKS 109 ms: stt(12) 96.8 IDLE0(00) 36.9 mic(05) 2.5 taskLVGL(14) 10.5 mmrt_w0(023) 66.2 esp_timer(022) 3.8
+TASKS 124 ms: stt(12) 100.3 IDLE0(00) 34.2 mic(05) 3.3 taskLVGL(14) 11.1 mmrt_w0(023) 82.6 esp_timer(022) 3.9
+TASKS 162 ms: stt(12) 121.6 IDLE0(00) 54.1 mic(05) 4.0 taskLVGL(14) 15.7 mmrt_w0(023) 99.4 esp_timer(022) 4.4
+TASKS 160 ms: stt(12) 134.5 IDLE0(00) 35.6 mic(05) 4.2 taskLVGL(14) 11.1 mmrt_w0(023) 116.1 esp_timer(022) 4.4
+TASKS 179 ms: stt(12) 131.2 IDLE0(00) 43.5 mic(05) 4.7 taskLVGL(14) 18.8 mmrt_w0(023) 126.4 esp_timer(022) 4.9
+TASKS 201 ms: stt(12) 183.0 IDLE0(00) 48.7 taskLVGL(14) 16.3 mic(05) 4.6 mmrt_w0(023) 143.7 esp_timer(022) 4.9
+PLAYED long-noise: 884 ms after the end of the recording, 3.2 s of sound (voice, the text is that of 54400 of 51200 samples), last computing 14 + 164 + 24 ms, crc 0367a78e, free 234 KB inside, least 78 KB, 81 bytes of text
+TASKS 66 ms: stt(12) 69.8 IDLE0(00) 11.8 mic(05) 2.3 mmrt_w0(023) 50.1 esp_timer(022) 2.9
+TASKS 89 ms: stt(12) 83.6 IDLE0(00) 17.7 mic(05) 2.2 taskLVGL(14) 3.7 mmrt_w0(023) 66.2 esp_timer(022) 3.4
+TASKS 120 ms: stt(12) 96.6 IDLE0(00) 30.4 mic(05) 3.0 taskLVGL(14) 7.4 mmrt_w0(023) 82.7 esp_timer(022) 3.9
+TASKS 132 ms: stt(12) 113.7 IDLE0(00) 25.8 mic(05) 3.2 taskLVGL(14) 3.6 mmrt_w0(023) 99.4 esp_timer(022) 4.1
+TASKS 169 ms: stt(12) 132.0 IDLE0(00) 43.7 mic(05) 4.0 taskLVGL(14) 12.1 mmrt_w0(023) 116.4 esp_timer(022) 4.5
+TASKS 167 ms: stt(12) 145.3 IDLE0(00) 34.4 taskLVGL(14) 15.1 mic(05) 4.2 mmrt_w0(023) 123.7 esp_timer(022) 5.1
+TASKS 185 ms: stt(12) 166.8 IDLE0(00) 34.8 mic(05) 4.1 taskLVGL(14) 12.5 mmrt_w0(023) 141.8 esp_timer(022) 4.9
+PLAYED short: 985 ms after the end of the recording, 3.5 s of sound (voice, the text is that of 53440 of 55360 samples), last computing 9 + 168 + 9 ms, crc 18bd29c5, free 234 KB inside, least 78 KB, 51 bytes of text
+TASKS 71 ms: stt(12) 81.6 IDLE0(00) 16.2 mic(05) 1.8 taskLVGL(14) 5.1 mmrt_w0(023) 50.1 esp_timer(022) 2.9
+TASKS 99 ms: stt(12) 84.7 IDLE0(00) 26.6 mic(05) 2.6 taskLVGL(14) 6.6 mmrt_w0(023) 66.2 esp_timer(022) 3.6
+TASKS 115 ms: stt(12) 96.5 IDLE0(00) 24.7 mic(05) 3.0 taskLVGL(14) 8.7 mmrt_w0(023) 82.9 esp_timer(022) 3.9
+TASKS 131 ms: stt(12) 116.3 IDLE0(00) 24.1 mic(05) 3.5 taskLVGL(14) 8.2 mmrt_w0(023) 99.6 esp_timer(022) 4.1
+TASKS 162 ms: stt(12) 134.3 IDLE0(00) 38.0 taskLVGL(14) 11.1 mic(05) 4.2 mmrt_w0(023) 116.1 esp_timer(022) 4.5
+TASKS 169 ms: stt(12) 149.5 IDLE0(00) 26.4 mic(05) 4.4 taskLVGL(14) 5.3 mmrt_w0(023) 133.6 esp_timer(022) 4.5
+TASKS 189 ms: stt(12) 175.4 IDLE0(00) 29.6 taskLVGL(14) 6.7 mic(05) 5.0 mmrt_w0(023) 151.2 esp_timer(022) 4.8
+TASKS 211 ms: stt(12) 194.0 IDLE0(00) 38.4 mic(05) 5.2 taskLVGL(14) 16.2 mmrt_w0(023) 163.4 esp_timer(022) 5.0
+PLAYED middle: 89 ms after the end of the recording, 3.7 s of sound (voice, the text is that of 63040 of 59840 samples), last computing 10 + 189 + 13 ms, crc 9e7d5a83, free 234 KB inside, least 77 KB, 93 bytes of text
+TASKS 78 ms: stt(12) 80.7 IDLE0(00) 24.0 mic(05) 1.7 taskLVGL(14) 6.5 mmrt_w0(023) 50.1 esp_timer(022) 3.0
+TASKS 92 ms: stt(12) 88.3 IDLE0(00) 20.9 mic(05) 2.3 taskLVGL(14) 3.1 mmrt_w0(023) 66.3 esp_timer(022) 3.5
+TASKS 112 ms: stt(12) 103.9 IDLE0(00) 24.0 mic(05) 2.7 taskLVGL(14) 8.5 mmrt_w0(023) 82.3 esp_timer(022) 3.9
+TASKS 134 ms: stt(12) 102.8 IDLE0(00) 27.8 mic(05) 3.2 taskLVGL(14) 9.0 mmrt_w0(023) 99.4 esp_timer(022) 4.1
+TASKS 162 ms: stt(12) 137.2 IDLE0(00) 37.4 taskLVGL(14) 10.2 mic(05) 4.3 mmrt_w0(023) 117.2 esp_timer(022) 4.4
+TASKS 185 ms: stt(12) 149.3 IDLE0(00) 42.4 mic(05) 4.8 taskLVGL(14) 10.7 mmrt_w0(023) 133.7 esp_timer(022) 4.5
+TASKS 216 ms: stt(12) 179.5 IDLE0(00) 54.6 mic(05) 5.4 taskLVGL(14) 15.9 mmrt_w0(023) 151.2 esp_timer(022) 5.1
+TASKS 225 ms: stt(12) 195.7 IDLE0(00) 43.6 mic(05) 6.0 taskLVGL(14) 16.3 mmrt_w0(023) 170.0 esp_timer(022) 5.3
+TASKS 257 ms: stt(12) 214.3 IDLE0(00) 56.7 mic(05) 6.6 taskLVGL(14) 20.9 mmrt_w0(023) 189.3 esp_timer(022) 5.7

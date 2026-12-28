@@ -1,0 +1,18 @@
+TIME 2026-12-27 21:38:16
+SOAK weights 0x3fca4ec0 0x3fcb1080, sound 0x3fcacf40 0x3fcb9100, results 0x3fcebbc0 0x3fcecc40
+SOAK 1x1 old    taps  0, near: 60745 + 60782 times, wrong 0 + 0 (0 + 0 words)
+SOAK 1x1 loop   taps  0, near: 63845 + 63875 times, wrong 0 + 0 (0 + 0 words)
+SOAK 1x1 nop    taps  0, near: 61241 + 61278 times, wrong 0 + 0 (0 + 0 words)
+SOAK 1x1 long   taps  0, near: 47564 + 47598 times, wrong 0 + 0 (0 + 0 words)
+SOAK 1x1 loop   taps  0, near, fetching ahead, results far: 53889 + 53989 times, wrong 0 + 0 (0 + 0 words)
+SOAK 1x1 long   taps  0, near, fetching ahead, results far: 43346 + 43533 times, wrong 0 + 0 (0 + 0 words)
+SOAK depthw new taps  5, near: 124343 + 124411 times, wrong 0 + 0 (0 + 0 words)
+SOAK depthw new taps 11, near: 103742 + 103788 times, wrong 0 + 0 (0 + 0 words)
+SOAK depthw new taps 21, near: 83004 + 83068 times, wrong 0 + 0 (0 + 0 words)
+SOAK depthw new taps 33, near: 70462 + 70485 times, wrong 3 + 0 (3 + 0 words)
+SOAK   core 0: set 3 byte 42 is -17, not -14; a moment later the same
+SOAK depthw new taps 41, near: 59715 + 59682 times, wrong 0 + 0 (0 + 0 words)
+SOAK depthw new taps 10, near: 106780 + 106827 times, wrong 0 + 0 (0 + 0 words)
+SOAK depthw new taps 20, near: 89237 + 89312 times, wrong 22 + 0 (23 + 0 words)
+SOAK   core 0: set 2 byte 9 is -22, not -26; a moment later the same
+SOAK depthw new taps  5, far : 66728 + 67062 times, wrong 0 + 0 (0 + 0 words)

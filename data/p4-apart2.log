@@ -1,0 +1,180 @@
+TIME 2026-12-27 22:30:31
+BENCH START esp32p4 v3.2 400 MHz, flash qio, words in PSRAM, weights in PSRAM, free 385 KB inside, then 165 KB (largest piece 90 KB), 21173 KB PSRAM, 5 clips, 7 runs
+PROFC the numbers are: L1 misses; L1 conflicts; L1 lines out; L2 misses; L2 conflicts; L2 lines out;
+FIRST short 464 ms
+BENCH short run 0 samples 36800 ahead 59 left 6.0 net 140.2 text 14.6 all 160.8 ms crc 64acf06f words f8e295f1
+BENCH middle run 0 samples 74304 ahead 120 left 10.9 net 242.2 text 9.9 all 263.1 ms crc 30db36cb words ec1e4904
+BENCH long run 0 samples 164800 ahead 267 left 25.4 net 498.5 text 32.0 all 555.9 ms crc bcc78cc6 words c4e7394e
+BENCH middle-noise run 0 samples 74304 ahead 121 left 11.0 net 242.2 text 11.6 all 264.9 ms crc e2569f49 words ec1e4904
+BENCH long-noise run 0 samples 164800 ahead 268 left 25.6 net 498.5 text 104.6 all 628.8 ms crc e53b9cf4 words e2d455a8
+BENCH short run 1 samples 36800 ahead 59 left 6.0 net 140.1 text 14.6 all 160.7 ms crc 64acf06f words f8e295f1
+BENCH middle run 1 samples 74304 ahead 120 left 10.9 net 242.2 text 9.8 all 263.0 ms crc 30db36cb words ec1e4904
+BENCH long run 1 samples 164800 ahead 267 left 25.4 net 498.5 text 32.0 all 556.0 ms crc bcc78cc6 words c4e7394e
+BENCH middle-noise run 1 samples 74304 ahead 121 left 11.0 net 242.2 text 11.6 all 264.9 ms crc e2569f49 words ec1e4904
+BENCH long-noise run 1 samples 164800 ahead 268 left 25.6 net 498.4 text 104.6 all 628.7 ms crc e53b9cf4 words e2d455a8
+BENCH short run 2 samples 36800 ahead 59 left 6.0 net 140.2 text 14.6 all 160.8 ms crc 64acf06f words f8e295f1
+BENCH middle run 2 samples 74304 ahead 120 left 10.9 net 242.1 text 9.8 all 262.9 ms crc 30db36cb words ec1e4904
+BENCH long run 2 samples 164800 ahead 267 left 25.4 net 498.5 text 32.0 all 555.9 ms crc bcc78cc6 words c4e7394e
+BENCH middle-noise run 2 samples 74304 ahead 121 left 11.0 net 242.0 text 11.6 all 264.7 ms crc e2569f49 words ec1e4904
+BENCH long-noise run 2 samples 164800 ahead 268 left 25.6 net 498.5 text 104.6 all 628.7 ms crc e53b9cf4 words e2d455a8
+BENCH short run 3 samples 36800 ahead 59 left 6.0 net 140.2 text 14.6 all 160.8 ms crc 64acf06f words f8e295f1
+BENCH middle run 3 samples 74304 ahead 120 left 10.9 net 242.3 text 9.8 all 263.1 ms crc 30db36cb words ec1e4904
+BENCH long run 3 samples 164800 ahead 267 left 25.4 net 498.4 text 32.0 all 555.9 ms crc bcc78cc6 words c4e7394e
+BENCH middle-noise run 3 samples 74304 ahead 121 left 11.0 net 242.3 text 11.6 all 264.9 ms crc e2569f49 words ec1e4904
+BENCH long-noise run 3 samples 164800 ahead 268 left 25.6 net 498.1 text 104.7 all 628.5 ms crc e53b9cf4 words e2d455a8
+BENCH short run 4 samples 36800 ahead 59 left 6.0 net 140.3 text 14.6 all 160.9 ms crc 64acf06f words f8e295f1
+BENCH middle run 4 samples 74304 ahead 120 left 10.9 net 242.2 text 9.9 all 263.0 ms crc 30db36cb words ec1e4904
+BENCH long run 4 samples 164800 ahead 267 left 25.4 net 498.7 text 32.0 all 556.1 ms crc bcc78cc6 words c4e7394e
+BENCH middle-noise run 4 samples 74304 ahead 121 left 11.0 net 242.3 text 11.6 all 265.0 ms crc e2569f49 words ec1e4904
+BENCH long-noise run 4 samples 164800 ahead 268 left 25.6 net 498.5 text 104.6 all 628.8 ms crc e53b9cf4 words e2d455a8
+BENCH short run 5 samples 36800 ahead 59 left 6.0 net 140.2 text 14.6 all 160.8 ms crc 64acf06f words f8e295f1
+BENCH middle run 5 samples 74304 ahead 120 left 10.9 net 242.2 text 9.8 all 263.0 ms crc 30db36cb words ec1e4904
+BENCH long run 5 samples 164800 ahead 267 left 25.4 net 498.4 text 32.0 all 555.9 ms crc bcc78cc6 words c4e7394e
+BENCH middle-noise run 5 samples 74304 ahead 121 left 11.0 net 242.2 text 11.6 all 264.9 ms crc e2569f49 words ec1e4904
+BENCH long-noise run 5 samples 164800 ahead 268 left 25.6 net 498.4 text 104.6 all 628.8 ms crc e53b9cf4 words e2d455a8
+BENCH short run 6 samples 36800 ahead 59 left 6.0 net 140.2 text 14.6 all 160.8 ms crc 64acf06f words f8e295f1
+PROF short        stride 1 layer core 0,  5 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 56.2 1x1 425.5 tail 1.0 idle 0.0 all 482.7 = 11.1 ms
+PROFC short        stride 1 layer core 0, for a group and frame: | dw 7.94 7.89 0.09 1.11 0.00 0.01 | 1x1 51.46 102.90 0.68 13.78 0.00 0.08 | tail 0.21 0.09 0.00 0.00 0.00 0.00
+PROF short        stride 1 layer core 1,  5 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 55.5 1x1 434.5 tail 1.5 idle 0.2 all 491.7 = 11.4 ms
+PROFC short        stride 1 layer core 1, for a group and frame: | dw 7.17 7.61 0.08 1.39 0.00 0.01 | 1x1 53.63 99.30 0.52 14.83 0.00 0.06 | tail 0.14 0.09 0.01 0.00 0.00 0.00
+PROF short        stride 2 layer core 0, 30 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 74.9 1x1 524.2 tail 1.3 idle 0.0 all 600.4 = 41.8 ms
+PROFC short        stride 2 layer core 0, for a group and frame: | dw 6.66 12.13 0.10 0.81 0.00 0.00 | 1x1 90.00 123.72 0.69 32.46 0.00 0.01 | tail 0.48 0.12 0.00 0.00 0.00 0.00
+PROF short        stride 2 layer core 1, 30 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 80.3 1x1 530.8 tail 2.0 idle 0.3 all 613.3 = 42.7 ms
+PROFC short        stride 2 layer core 1, for a group and frame: | dw 10.73 11.69 0.08 2.57 0.00 0.00 | 1x1 61.48 147.73 0.44 21.87 0.00 0.02 | tail 0.29 0.20 0.00 0.00 0.00 0.00
+PROF short        stride 2 end   core 0,  6 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 0.1 1x1 527.9 tail 26.0 idle 0.0 all 554.0 = 7.7 ms
+PROFC short        stride 2 end   core 0, for a group and frame: | dw 0.02 0.02 0.00 0.00 0.00 0.00 | 1x1 39.17 185.60 0.49 9.44 0.00 0.00 | tail 3.54 0.83 0.06 0.21 0.00 0.00
+PROF short        stride 2 end   core 1,  6 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 2.7 1x1 543.6 tail 28.0 idle 0.4 all 574.8 = 8.0 ms
+PROFC short        stride 2 end   core 1, for a group and frame: | dw 0.04 0.17 0.00 0.00 0.00 0.00 | 1x1 144.06 82.91 0.72 59.43 0.00 0.02 | tail 3.50 0.27 0.03 0.08 0.00 0.00
+PROF short        stride 4 layer core 0, 35 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 88.5 1x1 620.9 tail 1.2 idle 0.0 all 710.7 = 28.9 ms
+PROFC short        stride 4 layer core 0, for a group and frame: | dw 12.05 13.59 0.13 4.09 0.00 0.00 | 1x1 219.45 90.78 0.95 98.69 0.00 0.02 | tail 0.45 0.12 0.00 0.00 0.00 0.00
+PROF short        stride 4 layer core 1, 35 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 95.2 1x1 629.4 tail 3.0 idle 0.5 all 728.1 = 29.6 ms
+PROFC short        stride 4 layer core 1, for a group and frame: | dw 13.63 16.19 0.12 4.27 0.00 0.00 | 1x1 27.14 281.26 0.34 5.63 0.00 0.00 | tail 0.49 0.01 0.01 0.00 0.00 0.00
+PROF short        stride 4 end   core 0,  7 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 0.2 1x1 619.8 tail 26.5 idle 0.0 all 646.5 = 5.2 ms
+PROFC short        stride 4 end   core 0, for a group and frame: | dw 0.01 0.00 0.00 0.00 0.00 0.00 | 1x1 225.96 87.36 0.81 99.80 0.00 0.04 | tail 3.77 0.46 0.02 0.00 0.00 0.00
+PROF short        stride 4 end   core 1,  7 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 3.9 1x1 628.0 tail 29.4 idle 0.6 all 661.9 = 5.4 ms
+PROFC short        stride 4 end   core 1, for a group and frame: | dw 0.03 0.30 0.00 0.00 0.00 0.00 | 1x1 31.20 280.63 0.28 6.37 0.00 0.00 | tail 3.50 0.51 0.02 0.00 0.00 0.00
+PROF short        stride 8 layer core 0, 37 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 137.2 1x1 876.2 tail 2.2 idle 0.0 all 1015.6 = 21.9 ms
+PROFC short        stride 8 layer core 0, for a group and frame: | dw 32.60 30.08 0.19 12.78 0.00 0.00 | 1x1 466.04 94.24 1.15 214.50 0.00 0.00 | tail 0.81 0.21 0.01 0.00 0.00 0.00
+PROF short        stride 8 layer core 1, 37 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 159.9 1x1 826.1 tail 5.6 idle 1.0 all 992.6 = 22.9 ms
+PROFC short        stride 8 layer core 1, for a group and frame: | dw 35.24 46.41 0.15 13.20 0.00 0.00 | 1x1 23.32 478.70 0.24 1.35 0.00 0.00 | tail 0.53 0.00 0.01 0.00 0.00 0.00
+PROF short        stride 8 end   core 0,  8 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 0.4 1x1 865.4 tail 25.9 idle 0.0 all 891.7 = 4.0 ms
+PROFC short        stride 8 end   core 0, for a group and frame: | dw 0.02 0.06 0.00 0.00 0.00 0.00 | 1x1 456.97 98.53 1.08 207.17 0.00 0.00 | tail 3.54 0.54 0.08 0.00 0.00 0.00
+PROF short        stride 8 end   core 1,  8 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 9.4 1x1 842.5 tail 30.0 idle 1.1 all 883.1 = 4.2 ms
+PROFC short        stride 8 end   core 1, for a group and frame: | dw 0.05 0.02 0.00 0.00 0.00 0.00 | 1x1 47.20 475.05 0.23 10.64 0.00 0.00 | tail 2.52 0.03 0.00 0.00 0.00 0.00
+BENCH middle run 6 samples 74304 ahead 120 left 10.9 net 242.2 text 9.8 all 263.0 ms crc 30db36cb words ec1e4904
+PROF middle       stride 1 layer core 0,  5 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 63.1 1x1 420.8 tail 1.0 idle 0.0 all 485.0 = 22.5 ms
+PROFC middle       stride 1 layer core 0, for a group and frame: | dw 13.87 9.33 0.10 3.92 0.00 0.02 | 1x1 47.27 102.12 0.60 12.48 0.00 0.08 | tail 0.26 0.13 0.01 0.00 0.00 0.00
+PROF middle       stride 1 layer core 1,  5 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 61.7 1x1 432.3 tail 1.6 idle 0.2 all 495.7 = 23.1 ms
+PROFC middle       stride 1 layer core 1, for a group and frame: | dw 12.53 8.91 0.09 4.04 0.00 0.02 | 1x1 48.88 101.58 0.59 11.81 0.00 0.08 | tail 0.20 0.22 0.01 0.00 0.00 0.00
+PROF middle       stride 2 layer core 0, 30 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 80.9 1x1 497.3 tail 1.3 idle 0.0 all 579.5 = 80.7 ms
+PROFC middle       stride 2 layer core 0, for a group and frame: | dw 12.52 11.05 0.10 2.38 0.00 0.00 | 1x1 67.09 119.01 0.70 17.89 0.00 0.03 | tail 0.45 0.14 0.00 0.00 0.00 0.00
+PROF middle       stride 2 layer core 1, 30 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 83.4 1x1 503.2 tail 1.9 idle 0.2 all 588.7 = 82.7 ms
+PROFC middle       stride 2 layer core 1, for a group and frame: | dw 12.51 12.89 0.12 2.73 0.00 0.01 | 1x1 53.49 127.70 0.61 11.97 0.00 0.03 | tail 0.42 0.26 0.00 0.00 0.00 0.00
+PROF middle       stride 2 end   core 0,  6 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 0.2 1x1 511.9 tail 34.1 idle 0.0 all 546.1 = 15.2 ms
+PROFC middle       stride 2 end   core 0, for a group and frame: | dw 0.04 0.13 0.00 0.00 0.00 0.00 | 1x1 49.71 158.17 0.56 12.55 0.00 0.03 | tail 11.31 1.00 0.04 4.21 0.00 0.01
+PROF middle       stride 2 end   core 1,  6 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 0.7 1x1 525.1 tail 35.8 idle 0.2 all 561.8 = 15.8 ms
+PROFC middle       stride 2 end   core 1, for a group and frame: | dw 0.03 0.11 0.00 0.00 0.00 0.00 | 1x1 106.91 102.63 0.77 38.18 0.00 0.08 | tail 11.75 0.71 0.02 4.50 0.00 0.01
+PROF middle       stride 4 layer core 0, 35 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 89.4 1x1 524.8 tail 1.3 idle 0.0 all 615.5 = 50.0 ms
+PROFC middle       stride 4 layer core 0, for a group and frame: | dw 9.73 15.42 0.14 1.10 0.00 0.00 | 1x1 90.84 123.70 0.71 32.34 0.00 0.01 | tail 0.51 0.13 0.01 0.00 0.00 0.00
+PROF middle       stride 4 layer core 1, 35 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 92.1 1x1 529.2 tail 2.0 idle 0.3 all 623.6 = 51.5 ms
+PROFC middle       stride 4 layer core 1, for a group and frame: | dw 11.92 14.41 0.10 3.02 0.00 0.00 | 1x1 61.41 146.83 0.43 21.45 0.00 0.02 | tail 0.29 0.23 0.00 0.00 0.00 0.00
+PROF middle       stride 4 end   core 0,  7 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 0.2 1x1 517.0 tail 30.5 idle 0.0 all 547.7 = 8.9 ms
+PROFC middle       stride 4 end   core 0, for a group and frame: | dw 0.02 0.24 0.00 0.00 0.00 0.00 | 1x1 35.67 177.78 0.53 7.20 0.00 0.00 | tail 4.22 4.75 0.06 0.41 0.00 0.00
+PROF middle       stride 4 end   core 1,  7 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 0.7 1x1 533.9 tail 26.9 idle 0.3 all 561.8 = 9.3 ms
+PROFC middle       stride 4 end   core 1, for a group and frame: | dw 0.05 0.08 0.00 0.00 0.00 0.00 | 1x1 140.65 77.68 0.63 58.52 0.00 0.03 | tail 3.19 0.51 0.03 0.03 0.00 0.00
+PROF middle       stride 8 layer core 0, 37 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 119.1 1x1 629.2 tail 1.6 idle 0.0 all 750.0 = 33.5 ms
+PROFC middle       stride 8 layer core 0, for a group and frame: | dw 19.71 18.18 0.16 6.86 0.00 0.00 | 1x1 229.52 88.43 0.92 104.06 0.00 0.03 | tail 0.57 0.15 0.01 0.00 0.00 0.00
+PROF middle       stride 8 layer core 1, 37 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 128.0 1x1 620.6 tail 3.5 idle 0.5 all 752.7 = 34.8 ms
+PROFC middle       stride 8 layer core 1, for a group and frame: | dw 17.69 26.94 0.14 5.97 0.00 0.00 | 1x1 21.53 278.39 0.25 3.55 0.00 0.00 | tail 0.52 0.00 0.01 0.00 0.00 0.00
+PROF middle       stride 8 end   core 0,  8 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 0.3 1x1 624.5 tail 26.1 idle 0.0 all 651.0 = 6.0 ms
+PROFC middle       stride 8 end   core 0, for a group and frame: | dw 0.02 0.26 0.00 0.00 0.00 0.00 | 1x1 235.07 84.56 0.80 104.41 0.00 0.00 | tail 3.89 0.61 0.09 0.00 0.00 0.00
+PROF middle       stride 8 end   core 1,  8 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 3.0 1x1 630.0 tail 28.6 idle 0.6 all 662.2 = 6.4 ms
+PROFC middle       stride 8 end   core 1, for a group and frame: | dw 0.02 0.23 0.00 0.00 0.00 0.00 | 1x1 40.34 272.62 0.36 10.41 0.00 0.00 | tail 3.37 0.22 0.04 0.00 0.00 0.00
+BENCH long run 6 samples 164800 ahead 267 left 25.4 net 498.5 text 32.0 all 556.0 ms crc bcc78cc6 words c4e7394e
+PROF long         stride 1 layer core 0,  5 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 68.5 1x1 413.1 tail 1.0 idle 0.0 all 482.5 = 49.7 ms
+PROFC long         stride 1 layer core 0, for a group and frame: | dw 18.74 10.15 0.08 7.32 0.00 0.04 | 1x1 44.65 96.84 0.64 10.22 0.00 0.08 | tail 0.23 0.16 0.01 0.00 0.00 0.00
+PROF long         stride 1 layer core 1,  5 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 68.9 1x1 420.6 tail 1.2 idle 0.1 all 490.7 = 50.6 ms
+PROFC long         stride 1 layer core 1, for a group and frame: | dw 19.00 10.61 0.11 7.63 0.00 0.04 | 1x1 38.09 101.55 0.46 10.12 0.00 0.07 | tail 0.24 0.32 0.01 0.00 0.00 0.00
+PROF long         stride 2 layer core 0, 30 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 102.6 1x1 455.0 tail 1.2 idle 0.0 all 558.8 = 173.0 ms
+PROFC long         stride 2 layer core 0, for a group and frame: | dw 21.27 23.41 0.12 6.39 0.00 0.02 | 1x1 46.71 97.05 0.67 10.35 0.00 0.05 | tail 0.38 0.17 0.01 0.00 0.00 0.00
+PROF long         stride 2 layer core 1, 30 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 105.2 1x1 461.5 tail 1.5 idle 0.1 all 568.3 = 176.0 ms
+PROFC long         stride 2 layer core 1, for a group and frame: | dw 20.75 26.86 0.14 6.38 0.00 0.02 | 1x1 34.82 105.69 0.45 7.58 0.00 0.04 | tail 0.36 0.32 0.00 0.00 0.00 0.00
+PROF long         stride 2 end   core 0,  6 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 0.1 1x1 495.3 tail 40.2 idle 0.0 all 535.6 = 33.2 ms
+PROFC long         stride 2 end   core 0, for a group and frame: | dw 0.03 0.03 0.00 0.00 0.00 0.00 | 1x1 63.50 126.30 0.83 13.57 0.00 0.04 | tail 17.63 0.79 0.04 7.74 0.00 0.03
+PROF long         stride 2 end   core 1,  6 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 1.2 1x1 504.1 tail 42.0 idle 0.1 all 547.4 = 33.9 ms
+PROFC long         stride 2 end   core 1, for a group and frame: | dw 0.05 0.89 0.00 0.00 0.00 0.00 | 1x1 70.09 119.44 0.52 24.28 0.00 0.11 | tail 17.60 1.61 0.05 7.59 0.00 0.03
+PROF long         stride 4 layer core 0, 35 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 119.7 1x1 463.6 tail 1.2 idle 0.0 all 584.5 = 105.6 ms
+PROFC long         stride 4 layer core 0, for a group and frame: | dw 17.96 35.94 0.13 3.12 0.00 0.01 | 1x1 59.24 92.67 0.67 16.59 0.00 0.04 | tail 0.38 0.16 0.01 0.00 0.00 0.00
+PROF long         stride 4 layer core 1, 35 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 127.9 1x1 466.8 tail 1.8 idle 0.2 all 596.7 = 107.8 ms
+PROFC long         stride 4 layer core 1, for a group and frame: | dw 18.00 43.10 0.13 3.66 0.00 0.01 | 1x1 45.72 99.44 0.51 11.68 0.00 0.03 | tail 0.36 0.36 0.01 0.00 0.00 0.00
+PROF long         stride 4 end   core 0,  7 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 0.1 1x1 508.3 tail 35.2 idle 0.0 all 543.6 = 19.6 ms
+PROFC long         stride 4 end   core 0, for a group and frame: | dw 0.03 0.06 0.00 0.00 0.00 0.00 | 1x1 65.19 137.66 0.88 14.33 0.00 0.02 | tail 12.82 0.83 0.06 5.07 0.00 0.01
+PROF long         stride 4 end   core 1,  7 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 1.1 1x1 512.7 tail 42.0 idle 0.2 all 556.0 = 20.1 ms
+PROFC long         stride 4 end   core 1, for a group and frame: | dw 0.08 0.38 0.00 0.00 0.00 0.00 | 1x1 91.38 106.82 0.42 35.41 0.00 0.09 | tail 11.16 8.36 0.05 4.04 0.00 0.00
+PROF long         stride 8 layer core 0, 37 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 168.9 1x1 490.1 tail 1.6 idle 0.0 all 660.6 = 65.1 ms
+PROFC long         stride 8 layer core 0, for a group and frame: | dw 23.27 59.87 0.16 2.09 0.00 0.00 | 1x1 89.80 89.14 0.83 30.92 0.00 0.03 | tail 0.57 0.13 0.01 0.00 0.00 0.00
+PROF long         stride 8 layer core 1, 37 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 135.3 1x1 538.3 tail 2.9 idle 0.3 all 676.7 = 67.7 ms
+PROFC long         stride 8 layer core 1, for a group and frame: | dw 25.71 21.80 0.17 4.93 0.00 0.00 | 1x1 61.66 154.80 0.45 20.78 0.00 0.02 | tail 0.54 0.56 0.00 0.00 0.00 0.00
+PROF long         stride 8 end   core 0,  8 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 0.1 1x1 522.2 tail 25.9 idle 0.0 all 548.2 = 11.2 ms
+PROFC long         stride 8 end   core 0, for a group and frame: | dw 0.04 0.02 0.00 0.00 0.00 0.00 | 1x1 51.48 166.03 0.74 8.72 0.00 0.01 | tail 3.63 0.59 0.07 0.18 0.00 0.00
+PROF long         stride 8 end   core 1,  8 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 2.3 1x1 522.1 tail 33.2 idle 0.3 all 557.9 = 11.6 ms
+PROFC long         stride 8 end   core 1, for a group and frame: | dw 0.04 0.55 0.00 0.00 0.00 0.00 | 1x1 122.85 83.73 0.28 51.48 0.00 0.03 | tail 4.06 5.96 0.07 0.14 0.00 0.00
+BENCH middle-noise run 6 samples 74304 ahead 121 left 11.0 net 242.1 text 11.6 all 264.7 ms crc e2569f49 words ec1e4904
+PROF middle-noise stride 1 layer core 0,  5 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 63.4 1x1 419.1 tail 1.0 idle 0.0 all 483.5 = 22.4 ms
+PROFC middle-noise stride 1 layer core 0, for a group and frame: | dw 13.63 9.85 0.11 3.87 0.00 0.02 | 1x1 46.92 100.84 0.60 12.51 0.00 0.08 | tail 0.24 0.17 0.01 0.00 0.00 0.00
+PROF middle-noise stride 1 layer core 1,  5 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 61.7 1x1 431.1 tail 1.5 idle 0.2 all 494.4 = 23.0 ms
+PROFC middle-noise stride 1 layer core 1, for a group and frame: | dw 12.73 9.18 0.09 4.12 0.00 0.02 | 1x1 48.59 100.51 0.59 11.64 0.00 0.08 | tail 0.22 0.19 0.01 0.00 0.00 0.00
+PROF middle-noise stride 2 layer core 0, 30 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 80.8 1x1 496.9 tail 1.2 idle 0.0 all 578.9 = 80.6 ms
+PROFC middle-noise stride 2 layer core 0, for a group and frame: | dw 12.50 10.86 0.09 2.32 0.00 0.00 | 1x1 67.13 118.74 0.70 17.83 0.00 0.03 | tail 0.45 0.14 0.00 0.00 0.00 0.00
+PROF middle-noise stride 2 layer core 1, 30 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 83.4 1x1 502.7 tail 1.8 idle 0.1 all 588.0 = 82.6 ms
+PROFC middle-noise stride 2 layer core 1, for a group and frame: | dw 12.40 12.71 0.12 2.68 0.00 0.01 | 1x1 53.59 127.54 0.61 11.98 0.00 0.03 | tail 0.43 0.24 0.01 0.00 0.00 0.00
+PROF middle-noise stride 2 end   core 0,  6 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 0.2 1x1 513.8 tail 33.7 idle 0.0 all 547.7 = 15.2 ms
+PROFC middle-noise stride 2 end   core 0, for a group and frame: | dw 0.04 0.16 0.00 0.00 0.00 0.00 | 1x1 51.12 158.18 0.55 12.91 0.00 0.03 | tail 11.11 0.97 0.03 4.11 0.00 0.01
+PROF middle-noise stride 2 end   core 1,  6 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 0.6 1x1 525.6 tail 36.0 idle 0.2 all 562.4 = 15.8 ms
+PROFC middle-noise stride 2 end   core 1, for a group and frame: | dw 0.03 0.32 0.00 0.00 0.00 0.00 | 1x1 106.49 103.10 0.78 37.94 0.00 0.09 | tail 11.98 0.92 0.02 4.60 0.00 0.01
+PROF middle-noise stride 4 layer core 0, 35 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 89.8 1x1 524.5 tail 1.3 idle 0.0 all 615.6 = 50.0 ms
+PROFC middle-noise stride 4 layer core 0, for a group and frame: | dw 9.69 15.51 0.13 1.18 0.00 0.00 | 1x1 90.54 124.02 0.72 32.33 0.00 0.01 | tail 0.50 0.13 0.01 0.00 0.00 0.00
+PROF middle-noise stride 4 layer core 1, 35 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 92.2 1x1 528.7 tail 2.0 idle 0.3 all 623.2 = 51.5 ms
+PROFC middle-noise stride 4 layer core 1, for a group and frame: | dw 11.89 14.66 0.10 2.95 0.00 0.00 | 1x1 61.32 146.92 0.43 21.44 0.00 0.02 | tail 0.29 0.24 0.00 0.00 0.00 0.00
+PROF middle-noise stride 4 end   core 0,  7 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 0.3 1x1 523.3 tail 28.5 idle 0.0 all 552.1 = 9.0 ms
+PROFC middle-noise stride 4 end   core 0, for a group and frame: | dw 0.04 0.66 0.00 0.00 0.00 0.00 | 1x1 37.83 181.59 0.55 7.93 0.00 0.00 | tail 4.09 2.48 0.07 0.33 0.00 0.00
+PROF middle-noise stride 4 end   core 1,  7 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 0.8 1x1 536.5 tail 27.2 idle 0.3 all 564.8 = 9.3 ms
+PROFC middle-noise stride 4 end   core 1, for a group and frame: | dw 0.05 0.03 0.00 0.00 0.00 0.00 | 1x1 140.41 80.79 0.62 58.01 0.00 0.03 | tail 3.27 0.48 0.03 0.05 0.00 0.00
+PROF middle-noise stride 8 layer core 0, 37 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 118.7 1x1 627.1 tail 1.6 idle 0.0 all 747.4 = 33.4 ms
+PROFC middle-noise stride 8 layer core 0, for a group and frame: | dw 19.41 18.48 0.16 6.82 0.00 0.00 | 1x1 230.99 84.72 0.94 104.92 0.00 0.03 | tail 0.57 0.14 0.01 0.00 0.00 0.00
+PROF middle-noise stride 8 layer core 1, 37 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 129.7 1x1 617.2 tail 3.6 idle 0.5 all 751.0 = 34.7 ms
+PROFC middle-noise stride 8 layer core 1, for a group and frame: | dw 17.96 28.26 0.14 6.04 0.00 0.00 | 1x1 19.55 277.49 0.24 2.56 0.00 0.00 | tail 0.54 0.00 0.01 0.00 0.00 0.00
+PROF middle-noise stride 8 end   core 0,  8 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 0.3 1x1 622.0 tail 27.3 idle 0.0 all 649.6 = 6.0 ms
+PROFC middle-noise stride 8 end   core 0, for a group and frame: | dw 0.02 0.26 0.00 0.00 0.00 0.00 | 1x1 231.18 85.37 0.79 103.46 0.00 0.00 | tail 4.68 0.62 0.09 0.00 0.00 0.00
+PROF middle-noise stride 8 end   core 1,  8 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 2.0 1x1 625.4 tail 28.6 idle 0.6 all 656.6 = 6.3 ms
+PROFC middle-noise stride 8 end   core 1, for a group and frame: | dw 0.02 0.01 0.00 0.00 0.00 0.00 | 1x1 42.30 269.17 0.35 11.28 0.00 0.00 | tail 3.57 0.32 0.04 0.00 0.00 0.00
+BENCH long-noise run 6 samples 164800 ahead 268 left 25.6 net 498.4 text 104.6 all 628.7 ms crc e53b9cf4 words e2d455a8
+PROF long-noise   stride 1 layer core 0,  5 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 68.6 1x1 412.8 tail 1.0 idle 0.0 all 482.4 = 49.7 ms
+PROFC long-noise   stride 1 layer core 0, for a group and frame: | dw 18.91 10.02 0.08 7.30 0.00 0.04 | 1x1 44.57 96.79 0.63 10.23 0.00 0.08 | tail 0.23 0.18 0.01 0.00 0.00 0.00
+PROF long-noise   stride 1 layer core 1,  5 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 69.0 1x1 420.3 tail 1.2 idle 0.1 all 490.6 = 50.6 ms
+PROFC long-noise   stride 1 layer core 1, for a group and frame: | dw 19.05 10.67 0.11 7.63 0.00 0.04 | 1x1 37.93 101.58 0.46 10.15 0.00 0.07 | tail 0.23 0.21 0.01 0.00 0.00 0.00
+PROF long-noise   stride 2 layer core 0, 30 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 102.9 1x1 454.4 tail 1.2 idle 0.0 all 558.6 = 172.9 ms
+PROFC long-noise   stride 2 layer core 0, for a group and frame: | dw 21.27 23.65 0.12 6.38 0.00 0.02 | 1x1 46.64 96.60 0.67 10.33 0.00 0.05 | tail 0.39 0.17 0.00 0.00 0.00 0.00
+PROF long-noise   stride 2 layer core 1, 30 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 105.3 1x1 461.1 tail 1.5 idle 0.1 all 568.1 = 175.9 ms
+PROFC long-noise   stride 2 layer core 1, for a group and frame: | dw 20.62 26.95 0.14 6.36 0.00 0.02 | 1x1 34.80 105.36 0.46 7.58 0.00 0.04 | tail 0.37 0.33 0.00 0.00 0.00 0.00
+PROF long-noise   stride 2 end   core 0,  6 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 0.1 1x1 495.3 tail 40.1 idle 0.0 all 535.5 = 33.2 ms
+PROFC long-noise   stride 2 end   core 0, for a group and frame: | dw 0.03 0.03 0.00 0.00 0.00 0.00 | 1x1 63.63 126.09 0.83 13.58 0.00 0.04 | tail 17.63 0.79 0.04 7.75 0.00 0.03
+PROF long-noise   stride 2 end   core 1,  6 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 1.2 1x1 504.2 tail 41.8 idle 0.1 all 547.3 = 33.9 ms
+PROFC long-noise   stride 2 end   core 1, for a group and frame: | dw 0.05 0.98 0.00 0.00 0.00 0.00 | 1x1 70.29 119.38 0.52 24.33 0.00 0.11 | tail 17.61 1.51 0.05 7.60 0.00 0.03
+PROF long-noise   stride 4 layer core 0, 35 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 119.8 1x1 463.2 tail 1.2 idle 0.0 all 584.2 = 105.5 ms
+PROFC long-noise   stride 4 layer core 0, for a group and frame: | dw 18.03 35.99 0.13 3.16 0.00 0.01 | 1x1 59.23 92.47 0.67 16.57 0.00 0.04 | tail 0.38 0.16 0.00 0.00 0.00 0.00
+PROF long-noise   stride 4 layer core 1, 35 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 128.0 1x1 466.4 tail 1.9 idle 0.2 all 596.4 = 107.7 ms
+PROFC long-noise   stride 4 layer core 1, for a group and frame: | dw 18.04 43.12 0.14 3.67 0.00 0.01 | 1x1 45.84 99.14 0.52 11.72 0.00 0.03 | tail 0.34 0.35 0.01 0.00 0.00 0.00
+PROF long-noise   stride 4 end   core 0,  7 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 0.1 1x1 509.9 tail 35.2 idle 0.0 all 545.2 = 19.7 ms
+PROFC long-noise   stride 4 end   core 0, for a group and frame: | dw 0.03 0.13 0.00 0.00 0.00 0.00 | 1x1 65.20 139.01 0.88 14.36 0.00 0.02 | tail 12.73 0.81 0.06 5.02 0.00 0.01
+PROF long-noise   stride 4 end   core 1,  7 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 1.2 1x1 513.4 tail 42.3 idle 0.2 all 557.1 = 20.1 ms
+PROFC long-noise   stride 4 end   core 1, for a group and frame: | dw 0.08 0.51 0.00 0.00 0.00 0.00 | 1x1 91.25 107.42 0.41 35.39 0.00 0.09 | tail 11.24 8.63 0.05 4.06 0.00 0.00
+PROF long-noise   stride 8 layer core 0, 37 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 167.1 1x1 491.1 tail 1.6 idle 0.0 all 659.8 = 65.0 ms
+PROFC long-noise   stride 8 layer core 0, for a group and frame: | dw 22.48 59.16 0.16 1.89 0.00 0.00 | 1x1 89.14 90.66 0.83 30.68 0.00 0.03 | tail 0.58 0.14 0.01 0.00 0.00 0.00
+PROF long-noise   stride 8 layer core 1, 37 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 134.8 1x1 538.7 tail 3.0 idle 0.3 all 676.7 = 67.7 ms
+PROFC long-noise   stride 8 layer core 1, for a group and frame: | dw 25.56 21.80 0.17 5.05 0.00 0.00 | 1x1 62.33 153.87 0.45 21.00 0.00 0.02 | tail 0.54 0.66 0.00 0.00 0.00 0.00
+PROF long-noise   stride 8 end   core 0,  8 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 0.2 1x1 521.9 tail 26.1 idle 0.0 all 548.2 = 11.2 ms
+PROFC long-noise   stride 8 end   core 0, for a group and frame: | dw 0.04 0.07 0.00 0.00 0.00 0.00 | 1x1 50.45 167.05 0.74 7.93 0.00 0.01 | tail 3.62 0.58 0.08 0.17 0.00 0.00
+PROF long-noise   stride 8 end   core 1,  8 layers, cycles for a group and frame: load 0.0 wait 0.0 dw 2.0 1x1 522.4 tail 33.4 idle 0.3 all 558.1 = 11.6 ms
+PROFC long-noise   stride 8 end   core 1, for a group and frame: | dw 0.04 0.23 0.00 0.00 0.00 0.00 | 1x1 124.73 82.32 0.27 52.35 0.00 0.03 | tail 4.09 5.82 0.07 0.17 0.00 0.00
+BENCH DONE, least free 60 KB inside, 12513 KB PSRAM, stack left 9132

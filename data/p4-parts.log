@@ -1,0 +1,81 @@
+TIME 2026-12-27 21:36:09
+LAB buffers: far 0x48000b00 0x48100b80, weights 0x4ff5fb80 0x4ff6c580, sound 0x4ff67c00 0x4ff74600, results 0x4ffbd480 0x4ff78f80
+LAB ---- copies
+LAB memcpy far -> near, 32 KB                                     69483 cycles   188.6 MB/s
+LAB the same again (first level)                                  20981 cycles   624.7 MB/s
+LAB from the second level                                         31760 cycles   412.7 MB/s
+LAB memcpy near -> far, 32 KB                                     70027 cycles   187.2 MB/s
+LAB memcpy far -> far, 256 KB                                   1103178 cycles    95.1 MB/s
+LAB ---- fetching ahead
+LAB second level, 4 KB                                             4807 cycles   340.8 MB/s
+LAB    to start it: 275 cycles; then reading a byte of every line: 29.6 cycles each
+LAB second level, 8 KB                                             9285 cycles   352.9 MB/s
+LAB    to start it: 285 cycles; then reading a byte of every line: 22.9 cycles each
+LAB second level, 16 KB                                           18245 cycles   359.2 MB/s
+LAB    to start it: 275 cycles; then reading a byte of every line: 19.4 cycles each
+LAB second level, 32 KB                                           36169 cycles   362.4 MB/s
+LAB    to start it: 285 cycles; then reading a byte of every line: 17.7 cycles each
+LAB second level, 64 KB                                             327 cycles 80166.4 MB/s
+LAB    to start it: 293 cycles; then reading a byte of every line: 103.8 cycles each
+LAB second level, 128 KB                                            337 cycles 155575.1 MB/s
+LAB    to start it: 304 cycles; then reading a byte of every line: 103.8 cycles each
+LAB    without it: 103.0 cycles for every line of 64 bytes
+LAB first level from the second, 4 KB                              1428 cycles  1147.3 MB/s
+LAB    to start it: 1274 cycles; then reading a byte of every line: 7.7 cycles each
+LAB first level from the second, 8 KB                               793 cycles  4132.2 MB/s
+LAB    to start it: 406 cycles; then reading a byte of every line: 16.5 cycles each
+LAB first level from the second, 16 KB                              348 cycles 18832.2 MB/s
+LAB    to start it: 313 cycles; then reading a byte of every line: 21.8 cycles each
+LAB ---- 1x1, old: cycles for a group of 16 outputs and a frame (256 multiplications)
+LAB one core, all in the first level, 1 group                     379.0
+LAB one core, 8 groups (32 KB of weights, inside)                 376.1
+LAB both cores, 8 groups, each its own weights                    506.7
+LAB both cores, 8 groups, the same weights                        458.1
+LAB one core, 16 groups, weights far, not in the cache            606.7
+LAB one core, 16 groups, weights in the second level              390.4
+LAB both cores, 16 groups, the same weights, second level         516.2
+LAB both cores, all far, in the cache                             497.9
+LAB both cores, all far, nothing in the cache                     792.3
+LAB ---- 1x1, loop: cycles for a group of 16 outputs and a frame (256 multiplications)
+LAB one core, all in the first level, 1 group                     331.8
+LAB    1 group: NOT THE SAME
+LAB one core, 8 groups (32 KB of weights, inside)                 329.6
+LAB    8 groups: NOT THE SAME
+LAB both cores, 8 groups, each its own weights                    457.2
+LAB both cores, 8 groups, the same weights                        434.0
+LAB one core, 16 groups, weights far, not in the cache            556.8
+LAB one core, 16 groups, weights in the second level              344.0
+LAB both cores, 16 groups, the same weights, second level         459.6
+LAB both cores, all far, in the cache                             449.2
+LAB both cores, all far, nothing in the cache                     735.4
+LAB ---- 1x1, long: cycles for a group of 16 outputs and a frame (256 multiplications)
+LAB one core, all in the first level, 1 group                     292.6
+LAB    1 group: NOT THE SAME
+LAB one core, 8 groups (32 KB of weights, inside)                 289.3
+LAB    8 groups: NOT THE SAME
+LAB both cores, 8 groups, each its own weights                    438.8
+LAB both cores, 8 groups, the same weights                        402.8
+LAB one core, 16 groups, weights far, not in the cache            542.3
+LAB one core, 16 groups, weights in the second level              300.7
+LAB both cores, 16 groups, the same weights, second level         398.6
+LAB both cores, all far, in the cache                             419.4
+LAB both cores, all far, nothing in the cache                     768.4
+LAB depthwise old,  5 taps: cycles for a tap of 16 channels: one core 7.59, both 7.94, both and far 7.93, not in the cache 21.55
+LAB    depthwise: same result
+LAB depthwise new,  5 taps: cycles for a tap of 16 channels: one core 6.22, both 6.75, both and far 6.74, not in the cache 20.61
+LAB depthwise old, 11 taps: cycles for a tap of 16 channels: one core 5.63, both 5.81, both and far 5.80, not in the cache 13.08
+LAB    depthwise: same result
+LAB depthwise new, 11 taps: cycles for a tap of 16 channels: one core 3.92, both 4.35, both and far 4.39, not in the cache 11.30
+LAB depthwise old, 21 taps: cycles for a tap of 16 channels: one core 5.02, both 5.22, both and far 5.24, not in the cache 9.68
+LAB    depthwise: same result
+LAB depthwise new, 21 taps: cycles for a tap of 16 channels: one core 3.09, both 3.51, both and far 3.51, not in the cache 8.37
+LAB depthwise old, 33 taps: cycles for a tap of 16 channels: one core 4.65, both 4.89, both and far 4.74, not in the cache 8.71
+LAB    depthwise: same result
+LAB depthwise new, 33 taps: cycles for a tap of 16 channels: one core 2.70, both 3.20, both and far 3.03, not in the cache 7.29
+LAB depthwise old, 41 taps: cycles for a tap of 16 channels: one core 4.52, both 4.84, both and far 4.62, not in the cache 8.28
+LAB    depthwise: same result
+LAB depthwise new, 41 taps: cycles for a tap of 16 channels: one core 2.57, both 3.38, both and far 3.06, not in the cache 6.89
+LAB depthwise old, 20 taps: cycles for a tap of 16 channels: one core 5.21, both 5.23, both and far 5.17, not in the cache 10.23
+LAB    depthwise: same result
+LAB depthwise new, 20 taps: cycles for a tap of 16 channels: one core 3.19, both 3.65, both and far 3.61, not in the cache 8.69
+BENCH DONE

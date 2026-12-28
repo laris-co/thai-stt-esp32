@@ -1,0 +1,581 @@
+TIME 2026-12-28 03:21:50
+SHOWN short: at 1365 ms, up to 1140 ms
+DRAWN 40 ms, 4 letters
+SHOWN short: at 1642 ms, up to 1400 ms
+DRAWN 34 ms, 8 letters
+SHOWN short: at 1952 ms, up to 1680 ms
+DRAWN 30 ms, 13 letters
+SHOWN short: at 2226 ms, up to 1980 ms
+DRAWN 39 ms, 16 letters
+DRAWN 2 ms, 16 letters
+DRAWN 35 ms, 19 letters
+DRAWN 34 ms, 17 letters
+PLAYED short: 921 ms after the end of the recording, 3.5 s of sound (voice, the text is that of 49920 of 55360 samples), last computing 4 + 223 + 10 ms, crc c0e496fc, free 202 KB inside, least 118 KB, 51 bytes of text
+DRAWN 37 ms, 17 letters
+SHOWN middle: at 1862 ms, up to 1680 ms
+DRAWN 41 ms, 9 letters
+SHOWN middle: at 2130 ms, up to 1940 ms
+DRAWN 38 ms, 12 letters
+SHOWN middle: at 2406 ms, up to 2200 ms
+DRAWN 30 ms, 15 letters
+SHOWN middle: at 2719 ms, up to 2460 ms
+DRAWN 11 ms, 15 letters
+SHOWN middle: at 2987 ms, up to 2720 ms
+DRAWN 24 ms, 18 letters
+SHOWN middle: at 3309 ms, up to 3000 ms
+DRAWN 33 ms, 25 letters
+SHOWN middle: at 3701 ms, up to 3300 ms
+DRAWN 33 ms, 32 letters
+SHOWN middle: at 4092 ms, up to 3720 ms
+DRAWN 23 ms, 31 letters
+DRAWN 21 ms, 31 letters
+PLAYED middle: 200 ms after the end of the recording, 3.7 s of sound (voice, the text is that of 63040 of 59840 samples), last computing 5 + 268 + 12 ms, crc ab03dff5, free 201 KB inside, least 117 KB, 93 bytes of text
+DRAWN 52 ms, 31 letters
+SHOWN long: at 1516 ms, up to 1360 ms
+DRAWN 39 ms, 5 letters
+SHOWN long: at 1783 ms, up to 1620 ms
+DRAWN 31 ms, 9 letters
+SHOWN long: at 2093 ms, up to 1880 ms
+DRAWN 30 ms, 12 letters
+SHOWN long: at 2347 ms, up to 2140 ms
+DRAWN 13 ms, 12 letters
+SHOWN long: at 2651 ms, up to 2400 ms
+DRAWN 0 ms, 12 letters
+SHOWN long: at 2926 ms, up to 2660 ms
+DRAWN 23 ms, 14 letters
+SHOWN long: at 3250 ms, up to 2940 ms
+DRAWN 3 ms, 14 letters
+SHOWN long: at 3588 ms, up to 3260 ms
+DRAWN 33 ms, 18 letters
+SHOWN long: at 3993 ms, up to 3620 ms
+DRAWN 42 ms, 25 letters
+SHOWN long: at 4411 ms, up to 3960 ms
+DRAWN 12 ms, 25 letters
+SHOWN long: at 4858 ms, up to 4380 ms
+DRAWN 43 ms, 31 letters
+SHOWN long: at 5372 ms, up to 4820 ms
+DRAWN 41 ms, 35 letters
+SHOWN long: at 5956 ms, up to 5340 ms
+DRAWN 68 ms, 49 letters
+SHOWN long: at 6604 ms, up to 5920 ms
+DRAWN 67 ms, 51 letters
+SHOWN long: at 7171 ms, up to 6700 ms
+PLAYED middle: 14174 ms after the end of the recording, 6.0 s of sound (voice, the text is that of 99520 of 96320 samples), last computing 7 + 400 + 18 ms, crc f23ae495, free 201 KB inside, least 111 KB, 156 bytes of text
+DRAWN 81 ms, 52 letters
+SHOWN long: at 8855 ms, up to 8620 ms
+DRAWN 30 ms, 60 letters
+SHOWN long: at 9126 ms, up to 8880 ms
+DRAWN 63 ms, 65 letters
+SHOWN long: at 9429 ms, up to 9180 ms
+DRAWN 29 ms, 68 letters
+SHOWN long: at 9716 ms, up to 9460 ms
+DRAWN 16 ms, 68 letters
+SHOWN long: at 10021 ms, up to 9740 ms
+DRAWN 19 ms, 76 letters
+DRAWN 20 ms, 79 letters
+DRAWN 15 ms, 79 letters
+DRAWN 11 ms, 79 letters
+PLAYED long: 827 ms after the end of the recording, 3.5 s of sound (voice, the text is that of 51200 of 56320 samples), last computing 4 + 226 + 9 ms, crc 276f1133, free 201 KB inside, least 111 KB, 81 bytes of text
+DRAWN 37 ms, 79 letters
+SHOWN middle-noise: at 1943 ms, up to 1740 ms
+DRAWN 56 ms, 9 letters
+SHOWN middle-noise: at 2221 ms, up to 2000 ms
+DRAWN 23 ms, 13 letters
+SHOWN middle-noise: at 2482 ms, up to 2260 ms
+DRAWN 32 ms, 15 letters
+SHOWN middle-noise: at 2750 ms, up to 2520 ms
+DRAWN 3 ms, 15 letters
+SHOWN middle-noise: at 3037 ms, up to 2780 ms
+DRAWN 24 ms, 21 letters
+SHOWN middle-noise: at 3382 ms, up to 3060 ms
+DRAWN 34 ms, 25 letters
+SHOWN middle-noise: at 3772 ms, up to 3360 ms
+DRAWN 29 ms, 31 letters
+SHOWN middle-noise: at 4165 ms, up to 3800 ms
+DRAWN 9 ms, 31 letters
+PLAYED middle-noise: 60 ms after the end of the recording, 3.6 s of sound (voice, the text is that of 60480 of 57280 samples), last computing 5 + 257 + 13 ms, crc e73a4461, free 201 KB inside, least 111 KB, 93 bytes of text
+DRAWN 41 ms, 31 letters
+SHOWN long-noise: at 1582 ms, up to 1400 ms
+DRAWN 31 ms, 6 letters
+SHOWN long-noise: at 1854 ms, up to 1660 ms
+DRAWN 31 ms, 7 letters
+SHOWN long-noise: at 2158 ms, up to 1920 ms
+DRAWN 24 ms, 12 letters
+SHOWN long-noise: at 2412 ms, up to 2180 ms
+DRAWN 11 ms, 12 letters
+SHOWN long-noise: at 2679 ms, up to 2440 ms
+DRAWN 21 ms, 12 letters
+SHOWN long-noise: at 2972 ms, up to 2700 ms
+DRAWN 3 ms, 12 letters
+SHOWN long-noise: at 3286 ms, up to 2960 ms
+DRAWN 31 ms, 14 letters
+SHOWN long-noise: at 3666 ms, up to 3320 ms
+DRAWN 21 ms, 17 letters
+SHOWN long-noise: at 4060 ms, up to 3660 ms
+DRAWN 40 ms, 24 letters
+SHOWN long-noise: at 4506 ms, up to 4020 ms
+DRAWN 42 ms, 18 letters
+SHOWN long-noise: at 5007 ms, up to 4480 ms
+DRAWN 42 ms, 24 letters
+SHOWN long-noise: at 5544 ms, up to 4980 ms
+DRAWN 44 ms, 40 letters
+SHOWN long-noise: at 6155 ms, up to 5520 ms
+DRAWN 49 ms, 44 letters
+SHOWN long-noise: at 7122 ms, up to 6600 ms
+PLAYED middle-noise: 14125 ms after the end of the recording, 5.9 s of sound (voice, the text is that of 97280 of 94080 samples), last computing 7 + 396 + 41 ms, crc 3deabbea, free 200 KB inside, least 108 KB, 144 bytes of text
+DRAWN 76 ms, 48 letters
+SHOWN long-noise: at 8835 ms, up to 8660 ms
+DRAWN 39 ms, 56 letters
+SHOWN long-noise: at 9138 ms, up to 8920 ms
+DRAWN 39 ms, 61 letters
+SHOWN long-noise: at 9408 ms, up to 9180 ms
+DRAWN 69 ms, 64 letters
+SHOWN long-noise: at 9765 ms, up to 9480 ms
+DRAWN 3 ms, 64 letters
+SHOWN long-noise: at 10025 ms, up to 9760 ms
+DRAWN 29 ms, 72 letters
+DRAWN 3 ms, 72 letters
+DRAWN 40 ms, 75 letters
+PLAYED long-noise: 732 ms after the end of the recording, 3.0 s of sound (voice, the text is that of 51200 of 48000 samples), last computing 4 + 227 + 14 ms, crc 295312f8, free 200 KB inside, least 108 KB, 72 bytes of text
+DRAWN 38 ms, 72 letters
+SHOWN short: at 1641 ms, up to 1400 ms
+DRAWN 50 ms, 8 letters
+SHOWN short: at 1960 ms, up to 1680 ms
+DRAWN 30 ms, 13 letters
+SHOWN short: at 2270 ms, up to 1980 ms
+DRAWN 24 ms, 16 letters
+DRAWN 29 ms, 17 letters
+DRAWN 21 ms, 17 letters
+PLAYED short: 930 ms after the end of the recording, 3.5 s of sound (voice, the text is that of 50240 of 55360 samples), last computing 4 + 224 + 10 ms, crc 4f92aa5d, free 201 KB inside, least 108 KB, 51 bytes of text
+DRAWN 36 ms, 17 letters
+SHOWN middle: at 1881 ms, up to 1680 ms
+DRAWN 29 ms, 8 letters
+SHOWN middle: at 2130 ms, up to 1940 ms
+DRAWN 41 ms, 12 letters
+SHOWN middle: at 2401 ms, up to 2200 ms
+DRAWN 38 ms, 15 letters
+SHOWN middle: at 2662 ms, up to 2460 ms
+DRAWN 25 ms, 15 letters
+SHOWN middle: at 2986 ms, up to 2720 ms
+DRAWN 24 ms, 18 letters
+SHOWN middle: at 3316 ms, up to 3000 ms
+DRAWN 43 ms, 25 letters
+SHOWN middle: at 3699 ms, up to 3300 ms
+DRAWN 42 ms, 32 letters
+SHOWN middle: at 4089 ms, up to 3660 ms
+DRAWN 21 ms, 31 letters
+SHOWN middle: at 4487 ms, up to 4100 ms
+DRAWN 11 ms, 31 letters
+PLAYED middle: 175 ms after the end of the recording, 3.8 s of sound (voice, the text is that of 63360 of 60160 samples), last computing 5 + 268 + 12 ms, crc 3f30407c, free 200 KB inside, least 108 KB, 93 bytes of text
+DRAWN 54 ms, 31 letters
+SHOWN long: at 1537 ms, up to 1360 ms
+DRAWN 39 ms, 5 letters
+SHOWN long: at 1805 ms, up to 1620 ms
+DRAWN 23 ms, 9 letters
+SHOWN long: at 2122 ms, up to 1880 ms
+DRAWN 23 ms, 12 letters
+SHOWN long: at 2373 ms, up to 2140 ms
+DRAWN 11 ms, 12 letters
+SHOWN long: at 2670 ms, up to 2400 ms
+DRAWN 2 ms, 12 letters
+SHOWN long: at 2934 ms, up to 2680 ms
+DRAWN 0 ms, 12 letters
+SHOWN long: at 3243 ms, up to 2940 ms
+DRAWN 39 ms, 14 letters
+SHOWN long: at 3586 ms, up to 3280 ms
+DRAWN 32 ms, 18 letters
+SHOWN long: at 3971 ms, up to 3580 ms
+DRAWN 35 ms, 19 letters
+SHOWN long: at 4404 ms, up to 3960 ms
+DRAWN 42 ms, 25 letters
+SHOWN long: at 4916 ms, up to 4380 ms
+DRAWN 34 ms, 31 letters
+SHOWN long: at 5441 ms, up to 4940 ms
+DRAWN 45 ms, 41 letters
+SHOWN long: at 5993 ms, up to 5480 ms
+SHOWN long: at 6656 ms, up to 5980 ms
+DRAWN 60 ms, 52 letters
+SHOWN long: at 7207 ms, up to 6700 ms
+PLAYED middle: 14210 ms after the end of the recording, 6.0 s of sound (voice, the text is that of 99520 of 96320 samples), last computing 7 + 400 + 20 ms, crc fd01372d, free 200 KB inside, least 108 KB, 156 bytes of text
+DRAWN 67 ms, 52 letters
+SHOWN long: at 8831 ms, up to 8640 ms
+DRAWN 40 ms, 60 letters
+SHOWN long: at 9153 ms, up to 8900 ms
+DRAWN 63 ms, 65 letters
+SHOWN long: at 9446 ms, up to 9200 ms
+DRAWN 32 ms, 68 letters
+SHOWN long: at 9734 ms, up to 9480 ms
+DRAWN 3 ms, 68 letters
+SHOWN long: at 10000 ms, up to 9740 ms
+DRAWN 32 ms, 76 letters
+DRAWN 20 ms, 79 letters
+DRAWN 12 ms, 79 letters
+PLAYED long: 772 ms after the end of the recording, 3.0 s of sound (voice, the text is that of 51520 of 48320 samples), last computing 4 + 228 + 9 ms, crc 938310b5, free 200 KB inside, least 108 KB, 81 bytes of text
+DRAWN 43 ms, 79 letters
+SHOWN middle-noise: at 1912 ms, up to 1740 ms
+DRAWN 63 ms, 9 letters
+SHOWN middle-noise: at 2191 ms, up to 2000 ms
+DRAWN 41 ms, 13 letters
+SHOWN middle-noise: at 2460 ms, up to 2260 ms
+DRAWN 38 ms, 15 letters
+SHOWN middle-noise: at 2731 ms, up to 2520 ms
+DRAWN 14 ms, 15 letters
+SHOWN middle-noise: at 3046 ms, up to 2780 ms
+DRAWN 33 ms, 18 letters
+SHOWN middle-noise: at 3386 ms, up to 3080 ms
+DRAWN 34 ms, 25 letters
+SHOWN middle-noise: at 3753 ms, up to 3420 ms
+DRAWN 40 ms, 31 letters
+SHOWN middle-noise: at 4145 ms, up to 3740 ms
+DRAWN 35 ms, 31 letters
+PLAYED middle-noise: 63 ms after the end of the recording, 3.6 s of sound (voice, the text is that of 60480 of 57280 samples), last computing 5 + 257 + 13 ms, crc d78771e9, free 200 KB inside, least 108 KB, 93 bytes of text
+DRAWN 75 ms, 31 letters
+SHOWN long-noise: at 1568 ms, up to 1400 ms
+DRAWN 37 ms, 3 letters
+SHOWN long-noise: at 1846 ms, up to 1660 ms
+DRAWN 30 ms, 7 letters
+SHOWN long-noise: at 2115 ms, up to 1920 ms
+DRAWN 38 ms, 12 letters
+SHOWN long-noise: at 2412 ms, up to 2180 ms
+DRAWN 11 ms, 12 letters
+SHOWN long-noise: at 2677 ms, up to 2440 ms
+DRAWN 9 ms, 12 letters
+SHOWN long-noise: at 2952 ms, up to 2700 ms
+DRAWN 3 ms, 12 letters
+SHOWN long-noise: at 3271 ms, up to 2960 ms
+DRAWN 21 ms, 14 letters
+SHOWN long-noise: at 3646 ms, up to 3280 ms
+DRAWN 31 ms, 17 letters
+SHOWN long-noise: at 4040 ms, up to 3680 ms
+DRAWN 33 ms, 24 letters
+SHOWN long-noise: at 4509 ms, up to 4020 ms
+DRAWN 45 ms, 18 letters
+SHOWN long-noise: at 4974 ms, up to 4500 ms
+DRAWN 40 ms, 24 letters
+SHOWN long-noise: at 5509 ms, up to 4960 ms
+DRAWN 54 ms, 40 letters
+SHOWN long-noise: at 6122 ms, up to 5480 ms
+DRAWN 54 ms, 46 letters
+SHOWN long-noise: at 7126 ms, up to 6600 ms
+DRAWN 46 ms, 48 letters
+PLAYED middle-noise: 14223 ms after the end of the recording, 5.9 s of sound (voice, the text is that of 97280 of 94080 samples), last computing 7 + 396 + 40 ms, crc 6954c400, free 200 KB inside, least 108 KB, 144 bytes of text
+DRAWN 51 ms, 48 letters
+SHOWN long-noise: at 8842 ms, up to 8660 ms
+DRAWN 49 ms, 56 letters
+SHOWN long-noise: at 9159 ms, up to 8920 ms
+DRAWN 30 ms, 61 letters
+SHOWN long-noise: at 9426 ms, up to 9180 ms
+DRAWN 62 ms, 64 letters
+SHOWN long-noise: at 9780 ms, up to 9480 ms
+DRAWN 12 ms, 64 letters
+SHOWN long-noise: at 10065 ms, up to 9760 ms
+DRAWN 20 ms, 72 letters
+DRAWN 12 ms, 72 letters
+DRAWN 29 ms, 75 letters
+PLAYED long-noise: 779 ms after the end of the recording, 3.0 s of sound (voice, the text is that of 51520 of 48320 samples), last computing 4 + 228 + 14 ms, crc 08880556, free 200 KB inside, least 108 KB, 72 bytes of text
+DRAWN 28 ms, 72 letters
+SHOWN short: at 1630 ms, up to 1400 ms
+DRAWN 51 ms, 8 letters
+SHOWN short: at 1955 ms, up to 1680 ms
+DRAWN 24 ms, 13 letters
+SHOWN short: at 2258 ms, up to 1980 ms
+DRAWN 30 ms, 16 letters
+DRAWN 11 ms, 16 letters
+DRAWN 30 ms, 19 letters
+PLAYED short: 942 ms after the end of the recording, 3.5 s of sound (voice, the text is that of 50560 of 55360 samples), last computing 4 + 225 + 10 ms, crc 8f08b28f, free 201 KB inside, least 108 KB, 51 bytes of text
+DRAWN 41 ms, 17 letters
+SHOWN middle: at 1878 ms, up to 1680 ms
+DRAWN 34 ms, 9 letters
+SHOWN middle: at 2143 ms, up to 1940 ms
+DRAWN 23 ms, 12 letters
+SHOWN middle: at 2443 ms, up to 2200 ms
+DRAWN 23 ms, 15 letters
+SHOWN middle: at 2714 ms, up to 2460 ms
+DRAWN 11 ms, 15 letters
+SHOWN middle: at 2974 ms, up to 2720 ms
+DRAWN 24 ms, 18 letters
+SHOWN middle: at 3307 ms, up to 3000 ms
+DRAWN 49 ms, 25 letters
+SHOWN middle: at 3689 ms, up to 3280 ms
+DRAWN 32 ms, 31 letters
+SHOWN middle: at 4056 ms, up to 3660 ms
+DRAWN 11 ms, 31 letters
+SHOWN middle: at 4452 ms, up to 4040 ms
+DRAWN 0 ms, 31 letters
+PLAYED middle: 158 ms after the end of the recording, 3.7 s of sound (voice, the text is that of 63040 of 59840 samples), last computing 5 + 267 + 12 ms, crc 9e7d5a83, free 200 KB inside, least 108 KB, 93 bytes of text
+DRAWN 54 ms, 31 letters
+SHOWN long: at 1521 ms, up to 1360 ms
+DRAWN 45 ms, 5 letters
+SHOWN long: at 1791 ms, up to 1620 ms
+DRAWN 29 ms, 8 letters
+SHOWN long: at 2111 ms, up to 1880 ms
+DRAWN 23 ms, 12 letters
+SHOWN long: at 2360 ms, up to 2140 ms
+DRAWN 11 ms, 12 letters
+SHOWN long: at 2652 ms, up to 2400 ms
+DRAWN 2 ms, 12 letters
+SHOWN long: at 2918 ms, up to 2660 ms
+DRAWN 32 ms, 14 letters
+SHOWN long: at 3240 ms, up to 2940 ms
+DRAWN 14 ms, 14 letters
+SHOWN long: at 3568 ms, up to 3220 ms
+DRAWN 39 ms, 18 letters
+SHOWN long: at 3955 ms, up to 3540 ms
+DRAWN 30 ms, 19 letters
+SHOWN long: at 4372 ms, up to 3940 ms
+DRAWN 49 ms, 25 letters
+SHOWN long: at 4852 ms, up to 4360 ms
+DRAWN 43 ms, 31 letters
+SHOWN long: at 5376 ms, up to 4820 ms
+DRAWN 45 ms, 36 letters
+SHOWN long: at 5961 ms, up to 5360 ms
+DRAWN 81 ms, 49 letters
+SHOWN long: at 6626 ms, up to 5940 ms
+DRAWN 49 ms, 51 letters
+SHOWN long: at 7139 ms, up to 6680 ms
+PLAYED middle: 14230 ms after the end of the recording, 6.0 s of sound (voice, the text is that of 99200 of 96000 samples), last computing 7 + 398 + 19 ms, crc 9682f55f, free 200 KB inside, least 108 KB, 156 bytes of text
+DRAWN 81 ms, 52 letters
+SHOWN long: at 8876 ms, up to 8640 ms
+DRAWN 30 ms, 60 letters
+SHOWN long: at 9135 ms, up to 8900 ms
+DRAWN 64 ms, 65 letters
+SHOWN long: at 9458 ms, up to 9200 ms
+DRAWN 19 ms, 68 letters
+SHOWN long: at 9763 ms, up to 9460 ms
+DRAWN 3 ms, 68 letters
+SHOWN long: at 10027 ms, up to 9760 ms
+DRAWN 30 ms, 76 letters
+DRAWN 30 ms, 79 letters
+DRAWN 12 ms, 79 letters
+DRAWN 21 ms, 79 letters
+PLAYED long: 810 ms after the end of the recording, 3.5 s of sound (voice, the text is that of 50880 of 56320 samples), last computing 4 + 226 + 8 ms, crc aedb0b68, free 200 KB inside, least 108 KB, 81 bytes of text
+DRAWN 28 ms, 79 letters
+SHOWN middle-noise: at 1669 ms, up to 1480 ms
+DRAWN 55 ms, 2 letters
+SHOWN middle-noise: at 1935 ms, up to 1740 ms
+DRAWN 35 ms, 9 letters
+SHOWN middle-noise: at 2219 ms, up to 2000 ms
+DRAWN 38 ms, 13 letters
+SHOWN middle-noise: at 2470 ms, up to 2260 ms
+DRAWN 42 ms, 15 letters
+SHOWN middle-noise: at 2773 ms, up to 2520 ms
+DRAWN 3 ms, 15 letters
+SHOWN middle-noise: at 3033 ms, up to 2780 ms
+DRAWN 32 ms, 18 letters
+SHOWN middle-noise: at 3356 ms, up to 3060 ms
+DRAWN 42 ms, 25 letters
+SHOWN middle-noise: at 3749 ms, up to 3340 ms
+DRAWN 42 ms, 31 letters
+SHOWN middle-noise: at 4129 ms, up to 3720 ms
+DRAWN 9 ms, 31 letters
+PLAYED middle-noise: 68 ms after the end of the recording, 3.6 s of sound (voice, the text is that of 60480 of 57280 samples), last computing 5 + 257 + 13 ms, crc b6d01e29, free 200 KB inside, least 108 KB, 93 bytes of text
+DRAWN 71 ms, 31 letters
+SHOWN long-noise: at 1564 ms, up to 1400 ms
+DRAWN 45 ms, 6 letters
+SHOWN long-noise: at 1875 ms, up to 1660 ms
+DRAWN 31 ms, 7 letters
+SHOWN long-noise: at 2135 ms, up to 1920 ms
+DRAWN 24 ms, 12 letters
+SHOWN long-noise: at 2432 ms, up to 2180 ms
+DRAWN 2 ms, 12 letters
+SHOWN long-noise: at 2687 ms, up to 2440 ms
+DRAWN 32 ms, 12 letters
+SHOWN long-noise: at 3002 ms, up to 2720 ms
+DRAWN 3 ms, 12 letters
+SHOWN long-noise: at 3314 ms, up to 3000 ms
+DRAWN 30 ms, 14 letters
+SHOWN long-noise: at 3693 ms, up to 3340 ms
+DRAWN 30 ms, 18 letters
+SHOWN long-noise: at 4093 ms, up to 3720 ms
+DRAWN 49 ms, 22 letters
+SHOWN long-noise: at 4554 ms, up to 4060 ms
+DRAWN 33 ms, 23 letters
+SHOWN long-noise: at 5063 ms, up to 4520 ms
+DRAWN 43 ms, 31 letters
+SHOWN long-noise: at 5611 ms, up to 5040 ms
+DRAWN 42 ms, 41 letters
+SHOWN long-noise: at 6253 ms, up to 5600 ms
+DRAWN 34 ms, 44 letters
+SHOWN long-noise: at 7137 ms, up to 6600 ms
+PLAYED middle-noise: 14137 ms after the end of the recording, 5.9 s of sound (voice, the text is that of 97280 of 94080 samples), last computing 7 + 395 + 39 ms, crc 1ab8ddaa, free 200 KB inside, least 108 KB, 144 bytes of text
+DRAWN 76 ms, 48 letters
+SHOWN long-noise: at 8857 ms, up to 8660 ms
+DRAWN 39 ms, 56 letters
+SHOWN long-noise: at 9168 ms, up to 8920 ms
+DRAWN 29 ms, 61 letters
+SHOWN long-noise: at 9448 ms, up to 9180 ms
+DRAWN 62 ms, 64 letters
+SHOWN long-noise: at 9792 ms, up to 9500 ms
+DRAWN 26 ms, 64 letters
+SHOWN long-noise: at 10102 ms, up to 9780 ms
+DRAWN 30 ms, 72 letters
+DRAWN 29 ms, 75 letters
+PLAYED long-noise: 758 ms after the end of the recording, 3.0 s of sound (voice, the text is that of 51520 of 48320 samples), last computing 4 + 227 + 15 ms, crc a6bd9d7b, free 200 KB inside, least 108 KB, 81 bytes of text
+DRAWN 28 ms, 75 letters
+SHOWN short: at 1561 ms, up to 1320 ms
+DRAWN 50 ms, 4 letters
+SHOWN short: at 1868 ms, up to 1600 ms
+DRAWN 32 ms, 13 letters
+SHOWN short: at 2149 ms, up to 1900 ms
+DRAWN 24 ms, 16 letters
+DRAWN 13 ms, 16 letters
+DRAWN 29 ms, 17 letters
+DRAWN 30 ms, 19 letters
+PLAYED short: 937 ms after the end of the recording, 3.3 s of sound (voice, the text is that of 47040 of 52480 samples), last computing 4 + 214 + 10 ms, crc b43db165, free 201 KB inside, least 108 KB, 57 bytes of text
+DRAWN 28 ms, 19 letters
+SHOWN middle: at 1876 ms, up to 1680 ms
+DRAWN 31 ms, 8 letters
+SHOWN middle: at 2150 ms, up to 1940 ms
+DRAWN 23 ms, 12 letters
+SHOWN middle: at 2448 ms, up to 2200 ms
+DRAWN 23 ms, 15 letters
+SHOWN middle: at 2728 ms, up to 2460 ms
+DRAWN 3 ms, 15 letters
+SHOWN middle: at 2992 ms, up to 2720 ms
+DRAWN 32 ms, 18 letters
+SHOWN middle: at 3325 ms, up to 3020 ms
+DRAWN 40 ms, 25 letters
+SHOWN middle: at 3710 ms, up to 3300 ms
+DRAWN 23 ms, 32 letters
+SHOWN middle: at 4089 ms, up to 3700 ms
+DRAWN 40 ms, 31 letters
+PLAYED middle: 172 ms after the end of the recording, 3.7 s of sound (voice, the text is that of 63040 of 59840 samples), last computing 5 + 268 + 12 ms, crc 58bb7df4, free 200 KB inside, least 108 KB, 93 bytes of text
+DRAWN 55 ms, 31 letters
+SHOWN long: at 1536 ms, up to 1360 ms
+DRAWN 42 ms, 6 letters
+SHOWN long: at 1808 ms, up to 1620 ms
+DRAWN 31 ms, 7 letters
+SHOWN long: at 2102 ms, up to 1880 ms
+DRAWN 32 ms, 12 letters
+SHOWN long: at 2358 ms, up to 2140 ms
+DRAWN 3 ms, 12 letters
+SHOWN long: at 2649 ms, up to 2400 ms
+DRAWN 11 ms, 12 letters
+SHOWN long: at 2914 ms, up to 2660 ms
+DRAWN 32 ms, 14 letters
+SHOWN long: at 3248 ms, up to 2940 ms
+DRAWN 2 ms, 14 letters
+SHOWN long: at 3552 ms, up to 3220 ms
+DRAWN 35 ms, 18 letters
+SHOWN long: at 3975 ms, up to 3540 ms
+DRAWN 24 ms, 19 letters
+SHOWN long: at 4387 ms, up to 4000 ms
+DRAWN 34 ms, 25 letters
+SHOWN long: at 4864 ms, up to 4360 ms
+DRAWN 34 ms, 31 letters
+SHOWN long: at 5391 ms, up to 4840 ms
+DRAWN 44 ms, 37 letters
+SHOWN long: at 5974 ms, up to 5360 ms
+DRAWN 75 ms, 49 letters
+SHOWN long: at 6636 ms, up to 5960 ms
+DRAWN 28 ms, 52 letters
+SHOWN long: at 7192 ms, up to 6700 ms
+PLAYED middle: 14197 ms after the end of the recording, 6.0 s of sound (voice, the text is that of 99520 of 96320 samples), last computing 7 + 399 + 19 ms, crc 808b735c, free 200 KB inside, least 108 KB, 156 bytes of text
+DRAWN 81 ms, 52 letters
+SHOWN long: at 8864 ms, up to 8640 ms
+DRAWN 30 ms, 60 letters
+SHOWN long: at 9134 ms, up to 8900 ms
+DRAWN 30 ms, 60 letters
+SHOWN long: at 9404 ms, up to 9160 ms
+DRAWN 63 ms, 68 letters
+SHOWN long: at 9747 ms, up to 9460 ms
+DRAWN 13 ms, 68 letters
+SHOWN long: at 9997 ms, up to 9740 ms
+DRAWN 30 ms, 76 letters
+DRAWN 29 ms, 79 letters
+DRAWN 26 ms, 79 letters
+DRAWN 15 ms, 79 letters
+PLAYED long: 817 ms after the end of the recording, 3.5 s of sound (voice, the text is that of 51200 of 56320 samples), last computing 4 + 227 + 9 ms, crc f302880e, free 200 KB inside, least 108 KB, 81 bytes of text
+DRAWN 37 ms, 79 letters
+SHOWN middle-noise: at 1948 ms, up to 1740 ms
+DRAWN 68 ms, 9 letters
+SHOWN middle-noise: at 2243 ms, up to 2000 ms
+DRAWN 35 ms, 13 letters
+SHOWN middle-noise: at 2499 ms, up to 2260 ms
+DRAWN 29 ms, 15 letters
+SHOWN middle-noise: at 2782 ms, up to 2520 ms
+DRAWN 3 ms, 15 letters
+SHOWN middle-noise: at 3048 ms, up to 2780 ms
+DRAWN 33 ms, 18 letters
+SHOWN middle-noise: at 3383 ms, up to 3080 ms
+DRAWN 40 ms, 25 letters
+SHOWN middle-noise: at 3774 ms, up to 3360 ms
+DRAWN 21 ms, 31 letters
+SHOWN middle-noise: at 4160 ms, up to 3740 ms
+DRAWN 11 ms, 31 letters
+PLAYED middle-noise: 53 ms after the end of the recording, 3.6 s of sound (voice, the text is that of 60480 of 57280 samples), last computing 5 + 257 + 15 ms, crc a7b9ac33, free 200 KB inside, least 108 KB, 93 bytes of text
+DRAWN 75 ms, 31 letters
+SHOWN long-noise: at 1561 ms, up to 1400 ms
+DRAWN 42 ms, 2 letters
+SHOWN long-noise: at 1860 ms, up to 1660 ms
+DRAWN 31 ms, 9 letters
+SHOWN long-noise: at 2143 ms, up to 1920 ms
+DRAWN 31 ms, 12 letters
+SHOWN long-noise: at 2411 ms, up to 2180 ms
+DRAWN 2 ms, 12 letters
+SHOWN long-noise: at 2704 ms, up to 2440 ms
+DRAWN 23 ms, 12 letters
+SHOWN long-noise: at 3000 ms, up to 2720 ms
+DRAWN 23 ms, 12 letters
+SHOWN long-noise: at 3325 ms, up to 3020 ms
+DRAWN 31 ms, 18 letters
+SHOWN long-noise: at 3712 ms, up to 3300 ms
+DRAWN 2 ms, 18 letters
+SHOWN long-noise: at 4077 ms, up to 3680 ms
+DRAWN 45 ms, 24 letters
+SHOWN long-noise: at 4542 ms, up to 4120 ms
+DRAWN 45 ms, 26 letters
+SHOWN long-noise: at 5044 ms, up to 4520 ms
+DRAWN 56 ms, 35 letters
+SHOWN long-noise: at 5638 ms, up to 5020 ms
+DRAWN 50 ms, 39 letters
+SHOWN long-noise: at 6284 ms, up to 5600 ms
+DRAWN 54 ms, 44 letters
+SHOWN long-noise: at 7095 ms, up to 6620 ms
+DRAWN 36 ms, 47 letters
+PLAYED middle-noise: 14211 ms after the end of the recording, 5.9 s of sound (voice, the text is that of 97600 of 94400 samples), last computing 7 + 395 + 39 ms, crc 74ae9d5a, free 200 KB inside, least 108 KB, 141 bytes of text
+DRAWN 51 ms, 47 letters
+SHOWN long-noise: at 8870 ms, up to 8660 ms
+DRAWN 39 ms, 55 letters
+SHOWN long-noise: at 9155 ms, up to 8920 ms
+DRAWN 29 ms, 60 letters
+SHOWN long-noise: at 9421 ms, up to 9180 ms
+DRAWN 29 ms, 63 letters
+SHOWN long-noise: at 9719 ms, up to 9440 ms
+DRAWN 29 ms, 58 letters
+SHOWN long-noise: at 10051 ms, up to 9700 ms
+DRAWN 67 ms, 71 letters
+DRAWN 13 ms, 71 letters
+DRAWN 27 ms, 74 letters
+PLAYED long-noise: 753 ms after the end of the recording, 3.0 s of sound (voice, the text is that of 51520 of 48320 samples), last computing 4 + 228 + 14 ms, crc 4b795eac, free 200 KB inside, least 108 KB, 81 bytes of text
+DRAWN 42 ms, 74 letters
+SHOWN short: at 1638 ms, up to 1400 ms
+DRAWN 42 ms, 8 letters
+SHOWN short: at 1961 ms, up to 1680 ms
+DRAWN 38 ms, 13 letters
+SHOWN short: at 2266 ms, up to 2000 ms
+DRAWN 35 ms, 16 letters
+DRAWN 35 ms, 19 letters
+DRAWN 30 ms, 17 letters
+PLAYED short: 948 ms after the end of the recording, 3.5 s of sound (voice, the text is that of 50560 of 55360 samples), last computing 4 + 225 + 10 ms, crc 19fd2562, free 201 KB inside, least 108 KB, 51 bytes of text
+DRAWN 42 ms, 17 letters
+SHOWN middle: at 1886 ms, up to 1680 ms
+DRAWN 23 ms, 9 letters
+SHOWN middle: at 2176 ms, up to 1940 ms
+DRAWN 24 ms, 12 letters
+SHOWN middle: at 2418 ms, up to 2200 ms
+DRAWN 24 ms, 15 letters
+SHOWN middle: at 2726 ms, up to 2460 ms
+DRAWN 13 ms, 15 letters
+SHOWN middle: at 2987 ms, up to 2740 ms
+DRAWN 42 ms, 21 letters
+SHOWN middle: at 3317 ms, up to 3020 ms
+DRAWN 23 ms, 25 letters
+SHOWN middle: at 3691 ms, up to 3300 ms
+DRAWN 23 ms, 32 letters
+SHOWN middle: at 4103 ms, up to 3660 ms
+DRAWN 23 ms, 31 letters
+SHOWN middle: at 4495 ms, up to 4120 ms
+DRAWN 0 ms, 31 letters
+PLAYED middle: 195 ms after the end of the recording, 3.8 s of sound (voice, the text is that of 63360 of 60160 samples), last computing 5 + 268 + 12 ms, crc 558dc242, free 200 KB inside, least 108 KB, 93 bytes of text
+DRAWN 54 ms, 31 letters

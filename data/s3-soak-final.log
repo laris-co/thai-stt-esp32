@@ -1,0 +1,18 @@
+TIME 2026-12-28 03:16:49
+BENCH core voltage 0 steps up
+SOAK core voltage 0 steps over ESP-IDF's
+SOAK depthwise and 1x1 in one pass     31735 layers, 1 wrong (12 words of 32 bits)
+SOAK depthwise by itself               74398 layers, 0 wrong (0 words of 32 bits)
+SOAK depthwise with a ReLU             73361 layers, 451 wrong (473 words of 32 bits)
+SOAK 1x1 by itself                     34661 layers, 0 wrong (0 words of 32 bits)
+SOAK core voltage 1 step over ESP-IDF's
+SOAK depthwise and 1x1 in one pass     31736 layers, 0 wrong (0 words of 32 bits)
+SOAK depthwise by itself               74409 layers, 0 wrong (0 words of 32 bits)
+SOAK depthwise with a ReLU             73848 layers, 0 wrong (0 words of 32 bits)
+SOAK 1x1 by itself                     34772 layers, 0 wrong (0 words of 32 bits)
+SOAK core voltage 2 steps over ESP-IDF's
+SOAK depthwise and 1x1 in one pass     31736 layers, 0 wrong (0 words of 32 bits)
+SOAK depthwise by itself               74409 layers, 0 wrong (0 words of 32 bits)
+SOAK depthwise with a ReLU             73847 layers, 0 wrong (0 words of 32 bits)
+SOAK 1x1 by itself                     34774 layers, 0 wrong (0 words of 32 bits)
+BENCH DONE

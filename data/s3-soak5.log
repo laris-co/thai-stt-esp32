@@ -1,0 +1,75 @@
+TIME 2026-12-27 23:01:37
+SOAK weights 0x3fca5540 0x3fcb1700, sound 0x3fcad5c0 0x3fcb9780, results 0x3fcebbc0 0x3fcecc40
+SOAK the core's voltage: step 26 now (26 meant for 240 MHz), 31 for the rest of the chip (31)
+SOAK ==== step 26 (+0, about +0 mV)
+SOAK 1x1 tile   taps  0, 1.149 and 1.149 cycles for 16 multiplications, near: 63955 + 63993 times, wrong 0 + 0 (0 + 0 words)
+SOAK 1x1 beat   taps  0, 1.241 and 1.236 cycles for 16 multiplications, near: 59887 + 60127 times, wrong 0 + 0 (0 + 0 words)
+SOAK 1x1 beat   taps  0, 1.496 and 1.497 cycles for 16 multiplications, far , results far: 47593 + 47552 times, wrong 2 + 4 (5 + 17 words)
+SOAK   core 0, wrong in lane 0 to 15: 1 1 1 1 1 1 1 1 1 1 2 1 1 0 1 0
+SOAK   core 1, wrong in lane 0 to 15: 4 4 3 4 4 4 4 4 4 4 4 3 3 5 4 4
+SOAK dw row     taps 20, 4.649 and 4.646 cycles for 16 multiplications, near: 74172 + 74204 times, wrong 0 + 0 (0 + 0 words)
+SOAK dw tile    taps 20, 4.373 and 4.371 cycles for 16 multiplications, near: 76829 + 76885 times, wrong 0 + 0 (0 + 0 words)
+SOAK dw tile    taps 33, 3.971 and 3.971 cycles for 16 multiplications, near: 59430 + 59432 times, wrong 0 + 0 (0 + 0 words)
+SOAK dw row     taps 20, 11.682 and 11.560 cycles for 16 multiplications, far : 36093 + 36401 times, wrong 5 + 8 (5 + 8 words)
+SOAK   core 0, wrong in lane 0 to 15: 0 0 0 0 0 0 0 0 0 0 0 0 3 5 4 4
+SOAK   core 1, wrong in lane 0 to 15: 0 0 0 0 0 0 0 0 0 0 0 0 7 6 8 7
+SOAK dw tile    taps 20, 11.395 and 11.310 cycles for 16 multiplications, far : 36342 + 36500 times, wrong 0 + 0 (0 + 0 words)
+SOAK dw tile    taps 11, 19.233 and 19.215 cycles for 16 multiplications, far , fetching ahead: 34693 + 34866 times, wrong 0 + 0 (0 + 0 words)
+SOAK ==== step 26 (+0, about +0 mV)
+SOAK 1x1 tile   taps  0, 1.149 and 1.148 cycles for 16 multiplications, near: 63937 + 63967 times, wrong 0 + 0 (0 + 0 words)
+SOAK 1x1 beat   taps  0, 1.241 and 1.235 cycles for 16 multiplications, near: 59908 + 60150 times, wrong 0 + 0 (0 + 0 words)
+SOAK 1x1 beat   taps  0, 1.495 and 1.496 cycles for 16 multiplications, far , results far: 47611 + 47553 times, wrong 3 + 6 (3 + 24 words)
+SOAK   core 0, wrong in lane 0 to 15: 0 0 0 0 0 0 0 0 0 0 2 0 0 1 0 0
+SOAK   core 1, wrong in lane 0 to 15: 6 6 6 5 6 6 5 6 6 6 6 5 6 6 6 6
+SOAK dw row     taps 20, 4.647 and 4.645 cycles for 16 multiplications, near: 74232 + 74259 times, wrong 0 + 0 (0 + 0 words)
+SOAK dw tile    taps 20, 4.370 and 4.367 cycles for 16 multiplications, near: 76898 + 76929 times, wrong 0 + 0 (0 + 0 words)
+SOAK dw tile    taps 33, 3.965 and 3.965 cycles for 16 multiplications, near: 59512 + 59512 times, wrong 0 + 0 (0 + 0 words)
+SOAK dw row     taps 20, 11.680 and 11.563 cycles for 16 multiplications, far : 36096 + 36389 times, wrong 7 + 12 (7 + 12 words)
+SOAK   core 0, wrong in lane 0 to 15: 0 0 0 0 0 0 1 0 0 0 0 0 4 6 5 6
+SOAK   core 1, wrong in lane 0 to 15: 0 0 0 0 0 0 0 0 0 0 0 0 10 11 10 10
+SOAK dw tile    taps 20, 11.388 and 11.308 cycles for 16 multiplications, far : 36357 + 36500 times, wrong 0 + 0 (0 + 0 words)
+SOAK dw tile    taps 11, 19.222 and 19.253 cycles for 16 multiplications, far , fetching ahead: 34706 + 34823 times, wrong 0 + 0 (0 + 0 words)
+SOAK ==== step 27 (+1, about +21 mV)
+SOAK 1x1 tile   taps  0, 1.149 and 1.148 cycles for 16 multiplications, near: 63946 + 63985 times, wrong 0 + 0 (0 + 0 words)
+SOAK 1x1 beat   taps  0, 1.241 and 1.236 cycles for 16 multiplications, near: 59894 + 60134 times, wrong 0 + 0 (0 + 0 words)
+SOAK 1x1 beat   taps  0, 1.496 and 1.496 cycles for 16 multiplications, far , results far: 47598 + 47568 times, wrong 0 + 0 (0 + 0 words)
+SOAK dw row     taps 20, 4.649 and 4.646 cycles for 16 multiplications, near: 74159 + 74211 times, wrong 0 + 0 (0 + 0 words)
+SOAK dw tile    taps 20, 4.373 and 4.371 cycles for 16 multiplications, near: 76845 + 76871 times, wrong 0 + 0 (0 + 0 words)
+SOAK dw tile    taps 33, 3.968 and 3.969 cycles for 16 multiplications, near: 59457 + 59459 times, wrong 0 + 0 (0 + 0 words)
+SOAK dw row     taps 20, 11.682 and 11.562 cycles for 16 multiplications, far : 36103 + 36403 times, wrong 0 + 0 (0 + 0 words)
+SOAK dw tile    taps 20, 11.402 and 11.318 cycles for 16 multiplications, far : 36325 + 36482 times, wrong 0 + 0 (0 + 0 words)
+SOAK dw tile    taps 11, 19.191 and 19.182 cycles for 16 multiplications, far , fetching ahead: 34750 + 34921 times, wrong 0 + 0 (0 + 0 words)
+SOAK ==== step 28 (+2, about +42 mV)
+SOAK 1x1 tile   taps  0, 1.149 and 1.148 cycles for 16 multiplications, near: 63946 + 63983 times, wrong 0 + 0 (0 + 0 words)
+SOAK 1x1 beat   taps  0, 1.241 and 1.236 cycles for 16 multiplications, near: 59888 + 60128 times, wrong 0 + 0 (0 + 0 words)
+SOAK 1x1 beat   taps  0, 1.497 and 1.496 cycles for 16 multiplications, far , results far: 47591 + 47561 times, wrong 0 + 0 (0 + 0 words)
+SOAK dw row     taps 20, 4.647 and 4.644 cycles for 16 multiplications, near: 74207 + 74259 times, wrong 0 + 0 (0 + 0 words)
+SOAK dw tile    taps 20, 4.375 and 4.373 cycles for 16 multiplications, near: 76805 + 76858 times, wrong 0 + 0 (0 + 0 words)
+SOAK dw tile    taps 33, 3.971 and 3.971 cycles for 16 multiplications, near: 59439 + 59435 times, wrong 0 + 0 (0 + 0 words)
+SOAK dw row     taps 20, 11.682 and 11.553 cycles for 16 multiplications, far : 36109 + 36423 times, wrong 0 + 0 (0 + 0 words)
+SOAK dw tile    taps 20, 11.388 and 11.316 cycles for 16 multiplications, far : 36349 + 36474 times, wrong 0 + 0 (0 + 0 words)
+SOAK dw tile    taps 11, 19.222 and 19.213 cycles for 16 multiplications, far , fetching ahead: 34712 + 34877 times, wrong 0 + 0 (0 + 0 words)
+SOAK ==== step 25 (-1, about -21 mV)
+SOAK 1x1 tile   taps  0, 1.149 and 1.148 cycles for 16 multiplications, near: 63935 + 63965 times, wrong 0 + 0 (0 + 0 words)
+SOAK 1x1 beat   taps  0, 1.241 and 1.235 cycles for 16 multiplications, near: 59896 + 60140 times, wrong 1 + 0 (1 + 0 words)
+SOAK   core 0, wrong in lane 0 to 15: 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0
+SOAK 1x1 beat   taps  0, 1.496 and 1.495 cycles for 16 multiplications, far , results far: 47334 + 47379 times, wrong 537 + 414 (1498 + 1240 words)
+SOAK   core 0, wrong in lane 0 to 15: 169 182 162 161 181 175 207 218 200 311 400 173 274 374 197 373
+SOAK   core 1, wrong in lane 0 to 15: 162 174 190 149 163 156 161 299 172 161 261 239 217 275 293 161
+SOAK dw row     taps 20, 4.649 and 4.646 cycles for 16 multiplications, near: 74170 + 74222 times, wrong 0 + 0 (0 + 0 words)
+SOAK dw tile    taps 20, 4.374 and 4.371 cycles for 16 multiplications, near: 76835 + 76862 times, wrong 0 + 0 (0 + 0 words)
+SOAK dw tile    taps 33, 3.967 and 3.967 cycles for 16 multiplications, near: 59484 + 59486 times, wrong 0 + 0 (0 + 0 words)
+SOAK dw row     taps 20, 11.628 and 11.444 cycles for 16 multiplications, far : 35073 + 35971 times, wrong 1363 + 884 (1970 + 1222 words)
+SOAK   core 0, wrong in lane 0 to 15: 15 15 17 13 144 151 202 172 17 20 129 76 718 1257 740 850
+SOAK   core 1, wrong in lane 0 to 15: 8 9 9 34 135 146 164 146 7 12 18 15 713 761 764 685
+SOAK dw tile    taps 20, 11.368 and 11.275 cycles for 16 multiplications, far : 36108 + 36404 times, wrong 345 + 215 (401 + 252 words)
+SOAK   core 0, wrong in lane 0 to 15: 0 0 0 0 19 16 24 21 0 0 24 10 194 286 208 218
+SOAK   core 1, wrong in lane 0 to 15: 0 2 2 2 22 20 22 24 1 1 2 2 171 180 182 165
+SOAK dw tile    taps 11, 19.200 and 19.181 cycles for 16 multiplications, far , fetching ahead: 34694 + 34898 times, wrong 47 + 26 (53 + 27 words)
+SOAK   core 0, wrong in lane 0 to 15: 1 1 1 1 3 1 2 2 1 1 1 2 21 41 39 37
+SOAK   core 1, wrong in lane 0 to 15: 0 0 0 0 2 1 1 2 0 0 0 0 19 20 20 22
+SOAK ==== step 24 (-2, about -42 mV)
+SOAK 1x1 tile   taps  0, 1.149 and 1.148 cycles for 16 multiplications, near: 63939 + 63969 times, wrong 0 + 0 (0 + 0 words)
+SOAK 1x1 beat   taps  0, 1.241 and 1.236 cycles for 16 multiplications, near: 59711 + 59958 times, wrong 248 + 242 (636 + 671 words)
+SOAK   core 0, wrong in lane 0 to 15: 6 17 3 3 22 18 111 80 52 170 196 16 157 185 62 158
+SOAK   core 1, wrong in lane 0 to 15: 17 28 83 7 13 0 12 178 61 16 134 56 123 188 140 41

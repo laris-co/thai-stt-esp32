@@ -1,0 +1,40 @@
+TIME 2026-12-28 02:56:37
+BENCH START esp32p4 v3.2 400 MHz, flash qio, words in PSRAM, weights in PSRAM, free 392 KB inside, then 164 KB (largest piece 84 KB), 21004 KB PSRAM, 5 clips, 7 runs
+FIRST short 517 ms
+BENCH short run 0 samples 36800 ahead 59 left 2.3 net 112.6 text 4.1 all 118.9 ms crc 64acf06f words f8e295f1
+BENCH middle run 0 samples 74304 ahead 120 left 3.4 net 198.9 text 5.2 all 207.5 ms crc 30db36cb words ec1e4904
+BENCH long run 0 samples 164800 ahead 267 left 7.4 net 419.4 text 13.2 all 440.1 ms crc bcc78cc6 words c4e7394e
+BENCH middle-noise run 0 samples 74304 ahead 120 left 3.4 net 199.1 text 5.3 all 207.8 ms crc e2569f49 words ec1e4904
+BENCH long-noise run 0 samples 164800 ahead 268 left 7.4 net 419.7 text 19.7 all 446.9 ms crc e53b9cf4 words e2d455a8
+BENCH short run 1 samples 36800 ahead 59 left 2.3 net 112.4 text 4.1 all 118.8 ms crc 64acf06f words f8e295f1
+BENCH middle run 1 samples 74304 ahead 120 left 3.4 net 199.0 text 5.2 all 207.6 ms crc 30db36cb words ec1e4904
+BENCH long run 1 samples 164800 ahead 267 left 7.4 net 419.5 text 13.2 all 440.2 ms crc bcc78cc6 words c4e7394e
+BENCH middle-noise run 1 samples 74304 ahead 120 left 3.4 net 198.9 text 5.3 all 207.6 ms crc e2569f49 words ec1e4904
+BENCH long-noise run 1 samples 164800 ahead 268 left 7.4 net 419.4 text 19.7 all 446.7 ms crc e53b9cf4 words e2d455a8
+BENCH short run 2 samples 36800 ahead 59 left 2.3 net 112.6 text 4.1 all 118.9 ms crc 64acf06f words f8e295f1
+BENCH middle run 2 samples 74304 ahead 120 left 3.3 net 199.0 text 5.2 all 207.5 ms crc 30db36cb words ec1e4904
+BENCH long run 2 samples 164800 ahead 267 left 7.4 net 419.5 text 13.2 all 440.2 ms crc bcc78cc6 words c4e7394e
+BENCH middle-noise run 2 samples 74304 ahead 120 left 3.4 net 198.9 text 5.3 all 207.6 ms crc e2569f49 words ec1e4904
+BENCH long-noise run 2 samples 164800 ahead 268 left 7.4 net 419.6 text 19.7 all 446.9 ms crc e53b9cf4 words e2d455a8
+BENCH short run 3 samples 36800 ahead 59 left 2.3 net 112.4 text 4.1 all 118.8 ms crc 64acf06f words f8e295f1
+BENCH middle run 3 samples 74304 ahead 120 left 3.3 net 199.0 text 5.2 all 207.6 ms crc 30db36cb words ec1e4904
+BENCH long run 3 samples 164800 ahead 267 left 7.4 net 419.7 text 13.2 all 440.4 ms crc bcc78cc6 words c4e7394e
+BENCH middle-noise run 3 samples 74304 ahead 120 left 3.4 net 198.8 text 5.3 all 207.4 ms crc e2569f49 words ec1e4904
+BENCH long-noise run 3 samples 164800 ahead 268 left 7.4 net 419.7 text 19.7 all 446.9 ms crc e53b9cf4 words e2d455a8
+BENCH short run 4 samples 36800 ahead 59 left 2.3 net 112.4 text 4.1 all 118.8 ms crc 64acf06f words f8e295f1
+BENCH middle run 4 samples 74304 ahead 120 left 3.3 net 198.9 text 5.2 all 207.5 ms crc 30db36cb words ec1e4904
+BENCH long run 4 samples 164800 ahead 267 left 7.4 net 419.5 text 13.2 all 440.2 ms crc bcc78cc6 words c4e7394e
+BENCH middle-noise run 4 samples 74304 ahead 120 left 3.4 net 199.0 text 5.3 all 207.6 ms crc e2569f49 words ec1e4904
+BENCH long-noise run 4 samples 164800 ahead 268 left 7.4 net 419.8 text 19.8 all 447.1 ms crc e53b9cf4 words e2d455a8
+BENCH short run 5 samples 36800 ahead 59 left 2.3 net 112.5 text 4.1 all 118.9 ms crc 64acf06f words f8e295f1
+BENCH middle run 5 samples 74304 ahead 120 left 3.3 net 198.7 text 5.2 all 207.2 ms crc 30db36cb words ec1e4904
+BENCH long run 5 samples 164800 ahead 267 left 7.4 net 419.7 text 13.2 all 440.4 ms crc bcc78cc6 words c4e7394e
+BENCH middle-noise run 5 samples 74304 ahead 120 left 3.4 net 198.8 text 5.3 all 207.5 ms crc e2569f49 words ec1e4904
+BENCH long-noise run 5 samples 164800 ahead 268 left 7.4 net 419.7 text 19.7 all 446.9 ms crc e53b9cf4 words e2d455a8
+BENCH short run 6 samples 36800 ahead 59 left 2.3 net 112.4 text 4.1 all 118.8 ms crc 64acf06f words f8e295f1
+BENCH middle run 6 samples 74304 ahead 120 left 3.4 net 198.8 text 5.2 all 207.3 ms crc 30db36cb words ec1e4904
+BENCH long run 6 samples 164800 ahead 267 left 7.4 net 419.6 text 13.2 all 440.3 ms crc bcc78cc6 words c4e7394e
+BENCH middle-noise run 6 samples 74304 ahead 120 left 3.4 net 198.9 text 5.3 all 207.5 ms crc e2569f49 words ec1e4904
+BENCH long-noise run 6 samples 164800 ahead 268 left 7.4 net 419.6 text 19.7 all 446.8 ms crc e53b9cf4 words e2d455a8
+BENCH 35 runs, 0 of them unlike the first of their recording
+BENCH DONE, least free 64 KB inside, 12079 KB PSRAM, stack left 9196

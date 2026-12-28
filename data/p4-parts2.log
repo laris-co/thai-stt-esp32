@@ -1,0 +1,66 @@
+TIME 2026-12-27 21:41:24
+LAB buffers: far 0x48000b00 0x48100b80, weights 0x4ff5fb80 0x4ff6c580, sound 0x4ff67c00 0x4ff74600, results 0x4ffbd480 0x4ff78f80
+LAB ---- copies
+LAB memcpy far -> near, 32 KB                                     69451 cycles   188.7 MB/s
+LAB the same again (first level)                                  20992 cycles   624.4 MB/s
+LAB from the second level                                         33979 cycles   385.7 MB/s
+LAB memcpy near -> far, 32 KB                                     70001 cycles   187.2 MB/s
+LAB memcpy far -> far, 256 KB                                   1102049 cycles    95.1 MB/s
+LAB ---- fetching ahead
+LAB second level, 4 KB                                             5874 cycles   278.9 MB/s
+LAB    to start it: 1139 cycles; then reading a byte of every line: 16.6 cycles each
+LAB second level, 8 KB                                            10368 cycles   316.0 MB/s
+LAB    to start it: 1135 cycles; then reading a byte of every line: 16.3 cycles each
+LAB second level, 16 KB                                           19322 cycles   339.2 MB/s
+LAB    to start it: 1175 cycles; then reading a byte of every line: 16.1 cycles each
+LAB second level, 32 KB                                           37236 cycles   352.0 MB/s
+LAB    to start it: 1175 cycles; then reading a byte of every line: 16.0 cycles each
+LAB second level, 64 KB                                            1211 cycles 21646.9 MB/s
+LAB    to start it: 1177 cycles; then reading a byte of every line: 102.7 cycles each
+LAB second level, 128 KB                                           1209 cycles 43365.4 MB/s
+LAB    to start it: 1175 cycles; then reading a byte of every line: 103.2 cycles each
+LAB    without it: 101.6 cycles for every line of 64 bytes
+LAB first level from the second, 4 KB                               571 cycles  2869.4 MB/s
+LAB    to start it: 409 cycles; then reading a byte of every line: 7.8 cycles each
+LAB first level from the second, 8 KB                               789 cycles  4153.1 MB/s
+LAB    to start it: 395 cycles; then reading a byte of every line: 7.3 cycles each
+LAB first level from the second, 16 KB                              377 cycles 17383.6 MB/s
+LAB    to start it: 330 cycles; then reading a byte of every line: 16.2 cycles each
+LAB ---- 1x1, old: cycles for a group of 16 outputs and a frame (256 multiplications)
+LAB one core, all in the first level, 1 group                     378.9
+LAB    against C: the same (0)
+LAB one core, 8 groups (32 KB of weights, inside)                 375.9
+LAB    against C: the same (0)
+LAB both cores, 8 groups, each its own weights                    526.5
+LAB both cores, 8 groups, the same weights                        474.2
+LAB one core, 16 groups, weights far, not in the cache            611.2
+LAB one core, 16 groups, weights in the second level              389.2
+LAB both cores, 16 groups, the same weights, second level         508.0
+LAB both cores, all far, in the cache                             505.1
+LAB both cores, all far, nothing in the cache                     815.4
+LAB ---- 1x1, loop: cycles for a group of 16 outputs and a frame (256 multiplications)
+LAB one core, all in the first level, 1 group                     331.8
+LAB    against C: the same (0)
+LAB one core, 8 groups (32 KB of weights, inside)                 329.5
+LAB    against C: the same (0)
+LAB both cores, 8 groups, each its own weights                    467.7
+LAB both cores, 8 groups, the same weights                        418.3
+LAB one core, 16 groups, weights far, not in the cache            555.1
+LAB one core, 16 groups, weights in the second level              345.2
+LAB both cores, 16 groups, the same weights, second level         459.5
+LAB both cores, all far, in the cache                             448.6
+LAB both cores, all far, nothing in the cache                     777.6
+LAB ---- 1x1, long: cycles for a group of 16 outputs and a frame (256 multiplications)
+LAB one core, all in the first level, 1 group                     292.5
+LAB    against C: the same (0)
+LAB one core, 8 groups (32 KB of weights, inside)                 289.2
+LAB    against C: the same (0)
+LAB both cores, 8 groups, each its own weights                    444.0
+LAB both cores, 8 groups, the same weights                        387.5
+LAB one core, 16 groups, weights far, not in the cache            540.7
+LAB one core, 16 groups, weights in the second level              302.0
+LAB both cores, 16 groups, the same weights, second level         399.4
+LAB both cores, all far, in the cache                             418.2
+LAB both cores, all far, nothing in the cache                     764.2
+LAB    against C: NOT THE SAME (381)
+LAB 1x1, loop, weights in the scratchpad (each its half): one core 808.5, both 1543.0

@@ -1,0 +1,5 @@
+TIME 2026-12-27 23:18:47
+SOAK depthwise and 1x1 in one pass     75516 layers, 0 wrong (0 words of 32 bits)
+SOAK depthwise by itself              210684 layers, 0 wrong (0 words of 32 bits)
+SOAK 1x1 by itself                     86457 layers, 0 wrong (0 words of 32 bits)
+BENCH DONE

@@ -1,0 +1,25 @@
+TIME 2026-12-27 22:38:46
+LAB alone 289 cycles a frame, conflicts 0, misses 0.0
+LAB alone 294 cycles a frame, conflicts 0, misses 0.0
+LAB ---- one stream
+LAB the same weights                                     431 cycles a frame (389 to 471), conflicts 118, misses 0.0 | later by 0, 4 .. 64 cycles: 471 434 437 389 433 426 433 415 425 424 423 444 424 444 423 443 434
+LAB the same weights, x 64 further                       394 cycles a frame (362 to 430), conflicts 78, misses 0.0 | later by 0, 4 .. 64 cycles: 395 400 380 371 414 362 394 385 402 394 393 393 393 430 368 418 402
+LAB the same weights, x 128 further                      380 cycles a frame (322 to 412), conflicts 62, misses 0.6 | later by 0, 4 .. 64 cycles: 322 355 392 386 362 391 329 394 393 394 363 409 388 401 383 412 391
+LAB the same weights, results 64 further                 410 cycles a frame (368 to 435), conflicts 96, misses 0.0 | later by 0, 4 .. 64 cycles: 400 423 410 431 390 368 415 374 420 412 415 415 427 423 385 428 435
+LAB the same weights, results 128 further                421 cycles a frame (345 to 442), conflicts 109, misses 0.0 | later by 0, 4 .. 64 cycles: 416 414 423 431 422 422 435 431 345 440 437 438 356 442 438 428 441
+LAB other weights                                        434 cycles a frame (422 to 445), conflicts 122, misses 0.0 | later by 0, 4 .. 64 cycles: 424 423 423 432 422 422 422 432 435 436 435 445 445 445 445 445 445
+LAB other weights, 64 further                            371 cycles a frame (300 to 442), conflicts 61, misses 0.0 | later by 0, 4 .. 64 cycles: 441 300 410 384 367 360 364 313 442 330 394 409 385 357 320 304 429
+LAB other weights, 128 further                           431 cycles a frame (425 to 436), conflicts 117, misses 0.0 | later by 0, 4 .. 64 cycles: 435 436 426 426 426 426 425 426 435 435 435 426 434 435 435 435 435
+LAB the same weights, x in fast memory                   448 cycles a frame (421 to 466), conflicts 118, misses 6.4 | later by 0, 4 .. 64 cycles: 466 457 461 462 454 440 451 457 449 454 445 454 445 421 433 429 445
+LAB ---- two streams
+LAB the same weights                                     325 cycles a frame (313 to 332), conflicts 19, misses 0.0 | later by 0, 4 .. 64 cycles: 327 313 329 326 324 322 327 326 326 326 326 332 329 315 321 329 329
+LAB the same weights, x 64 further                       326 cycles a frame (318 to 336), conflicts 19, misses 0.0 | later by 0, 4 .. 64 cycles: 332 330 320 321 318 336 323 322 318 332 331 326 325 325 331 329 325
+LAB the same weights, x 128 further                      327 cycles a frame (305 to 347), conflicts 20, misses 0.5 | later by 0, 4 .. 64 cycles: 324 330 326 305 322 337 326 327 321 334 332 324 321 343 330 317 347
+LAB the same weights, results 64 further                 328 cycles a frame (313 to 350), conflicts 20, misses 0.0 | later by 0, 4 .. 64 cycles: 350 317 326 325 324 313 316 329 324 314 340 348 331 331 331 329 333
+LAB the same weights, results 128 further                326 cycles a frame (315 to 334), conflicts 19, misses 0.0 | later by 0, 4 .. 64 cycles: 323 316 329 326 324 332 328 326 324 315 321 327 330 331 329 334 330
+LAB other weights                                        325 cycles a frame (316 to 331), conflicts 18, misses 0.0 | later by 0, 4 .. 64 cycles: 327 317 324 326 324 322 322 316 324 318 324 329 329 324 331 331 328
+LAB other weights, 64 further                            342 cycles a frame (329 to 352), conflicts 28, misses 0.0 | later by 0, 4 .. 64 cycles: 342 340 348 343 343 343 340 339 340 343 351 329 342 344 343 352 331
+LAB other weights, 128 further                           324 cycles a frame (312 to 336), conflicts 18, misses 0.0 | later by 0, 4 .. 64 cycles: 324 312 321 312 312 331 319 312 329 336 333 331 329 335 316 329 325
+LAB the same weights, x in fast memory                   335 cycles a frame (328 to 342), conflicts 22, misses 6.3 | later by 0, 4 .. 64 cycles: 342 334 329 335 331 340 333 332 333 331 332 339 339 341 341 328 336
+LAB end
+BENCH DONE

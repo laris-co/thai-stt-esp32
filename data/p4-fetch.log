@@ -1,0 +1,28 @@
+TIME 2026-12-27 23:44:37
+LAB dma 0, 400 MHz
+LAB cycles of 40 frames (cycles of the thing in the background) with: everything in L1 | sound in L2 | results in L2 | both in L2
+LAB nothing                       0 bytes, alone    497 cycles =   0 MB/s |   12634 (    18)   14187 (    18)   13074 (    18)   14502 (    18)
+LAB L1 preload from PSRAM        64 bytes, alone    425 cycles =  60 MB/s |   12640 (   414)   14187 (   414)   12463 (   414)   14501 (   414)
+LAB L1 preload from PSRAM       512 bytes, alone    863 cycles = 237 MB/s |   12625 (   862)   14194 (   862)   12473 (   862)   14508 (   862)
+LAB L1 preload from PSRAM      1024 bytes, alone   1435 cycles = 285 MB/s |   12611 (  1422)   14194 (  1422)   12473 (  1422)   14508 (  1422)
+LAB L1 preload from PSRAM      4096 bytes, alone   4782 cycles = 343 MB/s |   15151 (  4781)   16692 (  4782)   15732 (  4781)   17011 (  4782)
+LAB L1 preload from L2           64 bytes, alone    264 cycles =  97 MB/s |   12624 (   264)   14192 (   264)   12447 (   264)   14501 (   264)
+LAB L1 preload from L2          512 bytes, alone    276 cycles = 743 MB/s |   12624 (   277)   14189 (   277)   12468 (   282)   14498 (   282)
+LAB L1 preload from L2         1024 bytes, alone    301 cycles = 1361 MB/s |   12627 (   303)   14194 (   303)   12448 (   308)   14495 (   309)
+LAB L1 preload from L2         4096 bytes, alone    466 cycles = 3517 MB/s |   12962 (   470)   14276 (   476)   12786 (   469)   14580 (   492)
+LAB L2 preload from PSRAM      1024 bytes, alone   1388 cycles = 295 MB/s |   12522 (  1386)   15117 (  1386)   12392 (  1386)   15432 (  1387)
+LAB L2 preload from PSRAM      4096 bytes, alone   4758 cycles = 344 MB/s |   12231 (  4757)   17765 (  4757)   13951 (  4757)   18297 (  4756)
+LAB L2 preload from PSRAM     16384 bytes, alone  18229 cycles = 360 MB/s |   11587 ( 18191)   28749 ( 18192)   20196 ( 18194)   29717 ( 18192)
+LAB L2 preload from PSRAM     61440 bytes, alone  67943 cycles = 362 MB/s |   11588 ( 67473)   69202 ( 67470)   22273 ( 67474)   72035 ( 67560)
+LAB DMA PSRAM -> SRAM          1024 bytes, alone  22526 cycles =  18 MB/s |   14203 ( 21319)   15513 ( 21252)   13507 ( 21201)   15843 ( 21268)
+LAB DMA PSRAM -> SRAM          4096 bytes, alone  28130 cycles =  58 MB/s |   14213 ( 28079)   15786 ( 27806)   14196 ( 27893)   16114 ( 27817)
+LAB DMA PSRAM -> SRAM         16384 bytes, alone  54436 cycles = 120 MB/s |   13191 ( 54389)   14829 ( 54412)   13534 ( 54434)   15217 ( 54436)
+LAB other core reads L2        4096 bytes, alone    660 cycles = 2483 MB/s |   13254 (   658)   14550 (   679)   12672 (   659)   14855 (   679)
+LAB other core reads L2       16384 bytes, alone   2579 cycles = 2541 MB/s |   14204 (  2579)   15654 (  2620)   13690 (  2593)   15976 (  2637)
+LAB other core reads PSRAM     4096 bytes, alone   6354 cycles = 258 MB/s |   18343 (  6354)   19902 (  6355)   19361 (  6356)   20218 (  6355)
+LAB other core reads PSRAM    16384 bytes, alone  25565 cycles = 256 MB/s |   35533 ( 25577)   37009 ( 25583)   36322 ( 25578)   37290 ( 25586)
+LAB touch 80 lines which are in L1  within the loop: 14649 cycles, the loop without: 12632, the 80 loads by themselves: 246 = 3 each
+LAB touch 80 lines from L2          within the loop: 13337 cycles, the loop without: 12615, the 80 loads by themselves: 804 = 10 each
+LAB touch 80 lines from PSRAM       within the loop: 19528 cycles, the loop without: 12625, the 80 loads by themselves: 8168 = 102 each
+LAB end
+BENCH DONE

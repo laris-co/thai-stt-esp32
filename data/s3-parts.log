@@ -1,0 +1,71 @@
+TIME 2026-12-27 21:13:50
+LAB buffers: far 0x3c0309c0 0x3c070a00, near 0x3fca5900 0x3fcad940, tiles 0x3fcebbc0 0x3fcecc00, out 0x3fcedc40 0x3fcb5980, window 0x3fcb69c0, bias 0x3fcbaa00
+LAB ---- copies
+LAB memcpy far -> near, 32 KB                                     89120 cycles    88.2 MB/s
+LAB the same again (it is in the cache)                           20711 cycles   379.7 MB/s
+LAB memcpy near -> far, 32 KB (into the cache)                    87575 cycles    89.8 MB/s
+LAB writing those 32 KB back                                      84194 cycles    93.4 MB/s
+LAB memcpy far -> far, 128 KB                                   1000882 cycles    31.4 MB/s
+LAB ---- cache preload
+LAB preload of 4 KB                                               11287 cycles    87.1 MB/s
+LAB    to start it: 329 cycles; then the copy: 2734 cycles
+LAB preload of 8 KB                                               21565 cycles    91.2 MB/s
+LAB    to start it: 180 cycles; then the copy: 5158 cycles
+LAB preload of 16 KB                                              43072 cycles    91.3 MB/s
+LAB    to start it: 180 cycles; then the copy: 10276 cycles
+LAB preload of 32 KB                                              86069 cycles    91.4 MB/s
+LAB    to start it: 183 cycles; then the copy: 20519 cycles
+LAB ---- DMA
+LAB dma 0
+LAB DMA far -> near, 4 KB                                         23620 cycles    41.6 MB/s
+LAB    to start it: 10571 cycles; same bytes: yes
+LAB DMA far -> near, 16 KB                                        64614 cycles    60.9 MB/s
+LAB    to start it: 14482 cycles; same bytes: yes
+LAB DMA far -> near, 32 KB                                       114810 cycles    68.5 MB/s
+LAB    to start it: 15253 cycles; same bytes: yes
+LAB DMA near -> far, 4 KB                                         28218 cycles    34.8 MB/s
+LAB    to start it: 14171 cycles; same bytes: yes
+LAB DMA near -> far, 16 KB                                        70812 cycles    55.5 MB/s
+LAB    to start it: 16445 cycles; same bytes: yes
+LAB DMA near -> far, 32 KB                                       125379 cycles    62.7 MB/s
+LAB    to start it: 17252 cycles; same bytes: yes
+LAB DMA near -> near, 16 KB                                       74880 cycles    52.5 MB/s
+LAB    to start it: 12565 cycles; same bytes: yes
+LAB DMA far -> far, 32 KB                                        219042 cycles    35.9 MB/s
+LAB    to start it: 19076 cycles; same bytes: yes
+LAB ---- 1x1, 16 frames, 8 groups of 256 inputs (ideal: 32768 cycles)
+LAB one core                                                      39500 cycles
+LAB both cores, each its own weights                              48316 cycles
+LAB both cores, the same weights                                  66757 cycles
+LAB one core, while DMA copies far -> near (another block)        42211 cycles
+LAB ---- depthwise, 16 frames, 256 channels, 5 taps (ideal: 2560 cycles)
+LAB one core, sound near, weights near                            10988 cycles
+LAB one core, sound far but in the cache, weights near            10989 cycles
+LAB one core, both far but in the cache                           10988 cycles
+LAB both cores, both far but in the cache                         13507 cycles
+LAB one core, both far and not in the cache                       24757 cycles
+LAB ---- depthwise, 16 frames, 256 channels, 11 taps (ideal: 5632 cycles)
+LAB one core, sound near, weights near                            15596 cycles
+LAB one core, sound far but in the cache, weights near            15596 cycles
+LAB one core, both far but in the cache                           15612 cycles
+LAB both cores, both far but in the cache                         19309 cycles
+LAB one core, both far and not in the cache                       35791 cycles
+LAB ---- depthwise, 16 frames, 256 channels, 21 taps (ideal: 10752 cycles)
+LAB one core, sound near, weights near                            24414 cycles
+LAB one core, sound far but in the cache, weights near            23290 cycles
+LAB one core, both far but in the cache                           24413 cycles
+LAB both cores, both far but in the cache                         27300 cycles
+LAB one core, both far and not in the cache                       56503 cycles
+LAB ---- depthwise, 16 frames, 256 channels, 33 taps (ideal: 16896 cycles)
+LAB one core, sound near, weights near                            32492 cycles
+LAB one core, sound far but in the cache, weights near            32492 cycles
+LAB one core, both far but in the cache                           33630 cycles
+LAB both cores, both far but in the cache                         35570 cycles
+LAB one core, both far and not in the cache                       82319 cycles
+LAB ---- depthwise, 16 frames, 256 channels, 41 taps (ideal: 20992 cycles)
+LAB one core, sound near, weights near                            39774 cycles
+LAB one core, sound far but in the cache, weights near            38636 cycles
+LAB one core, both far but in the cache                           38637 cycles
+LAB both cores, both far but in the cache                         41063 cycles
+LAB one core, both far and not in the cache                       97963 cycles
+BENCH DONE
