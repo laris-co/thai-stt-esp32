@@ -76,7 +76,7 @@ void mmrt_s3_mean(const int8_t *x, int T, int C, int e_in, int e_out, int8_t *y)
 extern int mmrt_s3_fuse;
 int mmrt_s3_dw_pw(const int8_t *x, int gap_x, int T_in, int C, const int8_t *dw_w, int K, int stride, int pad, int dw_shift,
                   int dw_relu, const int8_t *pw_w, int pw_wfmt, const int32_t *bias, int N, int pw_shift, int pw_relu, int8_t *y,
-                  int gap_y, int T, int sums);  // sums: also add up every channel for the mean that follows (N <= 256)
+                  int gap_y, int T, int sums);  // sums: also add up every channel for the mean that follows (N <= 640)
 void mmrt_s3_mean_of_sums(int T, int C, int e_in, int e_out, int8_t *y);  // that mean, without reading the layer again
 
 // A block's shortcut and its end in one pass: y = relu(sat8(round(a * s >> s_shift) + conv1x1(x))). s may be NULL, y may be a. The shortcut's

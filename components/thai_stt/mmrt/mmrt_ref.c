@@ -126,7 +126,7 @@ void mmrt_add_ref(const int8_t *a, const int8_t *b, int n, int e_a, int e_b, int
 {
     int e0 = e_a < e_b ? e_a : e_b;
     for (int i = 0; i < n; i++) {
-        int64_t v = ((int64_t)a[i] << (e_a - e0)) + ((int64_t)b[i] << (e_b - e0));
+        int64_t v = a[i] * (1LL << (e_a - e0)) + b[i] * (1LL << (e_b - e0));
         y[i] = sat8(rshift_rnd(v, e_out - e0));
     }
 }

@@ -101,6 +101,104 @@ mmrt_dot_s8:
     DW_TILE mmrt_p4_dw_even, 1
     .option pop
 
+// void mmrt_p4_dw_K(int8_t *y, const int8_t *x, const int8_t *w, const mmrt_p4_dw_t *a), K = 5, 7, ... 41
+//
+// The same for K taps, no more and no fewer, no relu and a shift of 8 at most: 2 * K + 1 cycles for a frame of 16 channels, where the loop above needs
+// 2 * K + 22. Here all frames of a channel group come first and then the next group. So four of its weight rows can stay in registers, and the rounding, too.
+// Every multiplication but one loads something, that one stores the result of the frame before. What is loaded is used two instructions later at the earliest,
+// and there is one between the last multiplication and the end of the accumulation: no cycle is lost.
+//   q0: x of the even taps; q1: x of the odd ones; q2: the other weights, and the result; q3, q4, q5, q7: weights of taps 0, 1, 3, 5; q6: the rounding
+// The last two loads of a frame are its rows `stride` and `stride` + 1, where the next one begins: nothing is read that is not needed.
+    .macro DW_K K
+    .align  4
+    .global mmrt_p4_dw_\K
+    .type   mmrt_p4_dw_\K, @function
+mmrt_p4_dw_\K:
+    addi    sp, sp, -16
+    sw      s0, 0(sp)
+    sw      s1, 4(sp)
+    lw      a5, 4(a3)               // C
+    lw      a6, 8(a3)               // groups
+    lw      a7, 12(a3)              // K16
+    lw      a4, 16(a3)              // shift
+    lw      t0, 20(a3)              // frames
+    lw      t1, 24(a3)              // (stride - 1) * C
+    addi    t3, a3, 96
+    esp.vld.128.ip  q6, t3, 0       // 2^(shift - 1) in bytes
+    neg     s1, a5                  // from row stride + 1 back to row stride
+    slli    t6, a5, 1               // and on to the next frame's row 2
+    li      t2, \K - 1
+    mul     t2, t2, a5
+    sub     s0, t1, t2
+    add     s0, s0, t6              // from the last row to row stride + 1
+    li      t5, -16 * (\K - 3)      // from the last weights back to those of tap 2
+1:  mv      t3, a2                  // w
+    mv      t4, a1                  // x
+    esp.vld.128.ip  q3, t3, 16
+    esp.vld.128.ip  q4, t3, 32
+    esp.vld.128.ip  q5, t3, 32
+    .if \K > 5
+    esp.vld.128.ip  q7, t3, -48     // now at tap 2
+    .else
+    addi    t3, t3, -48
+    .endif
+    add     a1, a1, a5
+    esp.vld.128.xp  q1, a1, s1      // row 1. Then a1 is as before
+    esp.vld.128.xp  q0, t4, t6      // row 0
+    esp.mov.u8.qacc q6
+    mv      t2, t0
+    mv      t1, a0
+    esp.vmulas.s8.qacc q0, q3       // tap 0
+2:  esp.vmulas.s8.qacc.ld.ip q2, t3, 32, q1, q4             // tap 1
+    esp.vld.128.xp  q0, t4, a5                              // row 2
+    esp.vld.128.xp  q1, t4, a5                              // row 3
+    .if \K == 5
+    esp.vmulas.s8.qacc.ld.xp q0, t4, s0, q0, q2             // tap 2, row 4
+    esp.vmulas.s8.qacc.ld.xp q2, t3, t5, q1, q5             // tap 3
+    .else
+    esp.vmulas.s8.qacc.ld.xp q0, t4, a5, q0, q2             // tap 2
+    esp.vmulas.s8.qacc.ld.ip q2, t3, 32, q1, q5             // tap 3
+    esp.vld.128.xp  q1, t4, a5                              // row 5
+    .if \K == 7
+    esp.vmulas.s8.qacc.ld.xp q0, t4, s0, q0, q2             // tap 4, row 6
+    esp.vmulas.s8.qacc.ld.xp q2, t3, t5, q1, q7             // tap 5
+    .else
+    esp.vmulas.s8.qacc.ld.xp q0, t4, a5, q0, q2             // tap 4
+    esp.vmulas.s8.qacc.ld.ip q2, t3, 16, q1, q7             // tap 5
+    .rept   (\K - 9) / 2
+    esp.vld.128.xp  q1, t4, a5
+    esp.vmulas.s8.qacc.ld.ip q2, t3, 16, q0, q2             // tap 6, 8, ...
+    esp.vld.128.xp  q0, t4, a5
+    esp.vmulas.s8.qacc.ld.ip q2, t3, 16, q1, q2             // tap 7, 9, ...
+    .endr
+    esp.vld.128.xp  q1, t4, a5
+    esp.vmulas.s8.qacc.ld.ip q2, t3, 16, q0, q2             // the last but two
+    esp.vld.128.xp  q0, t4, s0                              // the last row
+    esp.vmulas.s8.qacc.ld.xp q2, t3, t5, q1, q2             // the last but one
+    .endif
+    .endif
+    esp.vld.128.xp  q1, t4, s1                              // the next frame's row 1
+    esp.vmulas.s8.qacc.ld.xp q0, t4, t6, q0, q2             // the last tap; the next frame's row 0
+    addi    t2, t2, -1
+    esp.srcmb.s8.qacc q2, a4, 1
+    esp.mov.u8.qacc q6
+    esp.vmulas.s8.qacc.st.xp q2, a0, a5, q0, q3             // the next frame's tap 0
+    bnez    t2, 2b
+    addi    a6, a6, -1
+    addi    a0, t1, 16              // the next channel group
+    addi    a1, a1, 16
+    add     a2, a2, a7
+    bnez    a6, 1b
+    lw      s0, 0(sp)
+    lw      s1, 4(sp)
+    addi    sp, sp, 16
+    ret
+    .size   mmrt_p4_dw_\K, . - mmrt_p4_dw_\K
+    .endm
+    .irp    K, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27, 29, 31, 33, 35, 37, 39, 41
+    DW_K    \K
+    .endr
+
 // void mmrt_p4_c1_group(int8_t *y, const int8_t *x, const int8_t *w, const mmrt_p4_c1_t *a)
 //
 // One group of 16 outputs of a 1x1 conv over T frames, straight from MMRT's packed layout (as the S3's mmrt_s3_conv1x1_row, one group): per
@@ -178,71 +276,135 @@ mmrt_p4_c1_group:
 
 // void mmrt_p4_c1_two(int8_t *y, const int8_t *x, const int8_t *w, const mmrt_p4_c1_t *a)
 //
-// The same for 256 inputs, without a loop (293 cycles for a frame instead of 332), and the weights come out of two streams in turn: those of the even inputs
-// at w, those of the odd ones 2048 + 128 bytes further (2 KB each). The first-level cache has four banks, line by line, and two cores that read the same bank
-// in the same cycle hold each other up. With one stream they stay together for whole lines. Here a core changes between two banks with every load: if they
-// meet, one waits a single cycle, and from then on each reads where the other one is not.
-    .macro C2_14
-    esp.vsmulas.s8.qacc.ld.incp q1, t5, q1, q0, 0
-    esp.vsmulas.s8.qacc.ld.incp q2, t6, q2, q0, 1
-    esp.vsmulas.s8.qacc.ld.incp q1, t5, q1, q0, 2
-    esp.vsmulas.s8.qacc.ld.incp q2, t6, q2, q0, 3
-    esp.vsmulas.s8.qacc.ld.incp q1, t5, q1, q0, 4
-    esp.vsmulas.s8.qacc.ld.incp q2, t6, q2, q0, 5
-    esp.vsmulas.s8.qacc.ld.incp q1, t5, q1, q0, 6
-    esp.vsmulas.s8.qacc.ld.incp q2, t6, q2, q0, 7
-    esp.vsmulas.s8.qacc.ld.incp q1, t5, q1, q0, 8
-    esp.vsmulas.s8.qacc.ld.incp q2, t6, q2, q0, 9
-    esp.vsmulas.s8.qacc.ld.incp q1, t5, q1, q0, 10
-    esp.vsmulas.s8.qacc.ld.incp q2, t6, q2, q0, 11
-    esp.vsmulas.s8.qacc.ld.incp q1, t5, q1, q0, 12
-    esp.vsmulas.s8.qacc.ld.incp q2, t6, q2, q0, 13
+// The same for 64, 96, ... 256 inputs, without a loop: with fewer inputs a frame starts further down.
+//
+// The first-level cache has four banks, line by line, and gives 16 bytes a cycle out of each. Two cores that read the same bank in the same cycle hold each other
+// up, and if both go through their weights at the same speed, they do so again and again. So the weights come out of two streams in turn, one C * 8 + 128 bytes
+// behind the other, that is two banks further (mmrt_c1_pack): if the cores meet, one of them waits a single cycle, and from then on each reads where the other one
+// is not. Two things are needed for that:
+//  - A load is one cycle late then, not more. So what it brings is used four instructions later. (Two would do if nobody else read.)
+//  - No load is out of step. So the load of 16 inputs takes the turn of one stream, and the weights after it lie the other way round.
+    .macro C2_12 x, first, second   // 12 of 16 inputs. Each instruction loads the weights of the input after next but two
+    esp.vsmulas.s8.qacc.ld.incp q1, \first, q1, \x, 0
+    esp.vsmulas.s8.qacc.ld.incp q2, \second, q2, \x, 1
+    esp.vsmulas.s8.qacc.ld.incp q4, \first, q4, \x, 2
+    esp.vsmulas.s8.qacc.ld.incp q5, \second, q5, \x, 3
+    esp.vsmulas.s8.qacc.ld.incp q1, \first, q1, \x, 4
+    esp.vsmulas.s8.qacc.ld.incp q2, \second, q2, \x, 5
+    esp.vsmulas.s8.qacc.ld.incp q4, \first, q4, \x, 6
+    esp.vsmulas.s8.qacc.ld.incp q5, \second, q5, \x, 7
+    esp.vsmulas.s8.qacc.ld.incp q1, \first, q1, \x, 8
+    esp.vsmulas.s8.qacc.ld.incp q2, \second, q2, \x, 9
+    esp.vsmulas.s8.qacc.ld.incp q4, \first, q4, \x, 10
+    esp.vsmulas.s8.qacc.ld.incp q5, \second, q5, \x, 11
     .endm
+    .macro C2_4 x, first, second    // the other 4
+    esp.vsmulas.s8.qacc.ld.incp q1, \first, q1, \x, 12
+    esp.vsmulas.s8.qacc.ld.incp q2, \second, q2, \x, 13
+    esp.vsmulas.s8.qacc.ld.incp q4, \first, q4, \x, 14
+    esp.vsmulas.s8.qacc.ld.incp q5, \second, q5, \x, 15
+    .endm
+    .macro C2_28                    // 28 of 32 inputs
+    C2_12   q0, t5, t6
+    esp.vld.128.ip  q7, a1, 16
+    C2_4    q0, t6, t5
+    C2_12   q7, t6, t5
+    .endm
+    .macro C2_32                    // all 32, and the 16 inputs that come after them
+    C2_28
+    esp.vld.128.ip  q0, a1, 16
+    C2_4    q7, t5, t6
+    .endm
+    .macro C2_BEGIN                 // the arguments, and what the first frame begins with
+    lw      a4, 0(a3)               // T
+    lw      t2, 4(a3)               // inputs / 16
+    lw      t3, 8(a3)               // y_stride
+    lw      t4, 12(a3)              // shift
+    lw      a7, 20(a3)              // x_skip
+    lw      a5, 24(a3)              // bias
+    lw      t0, 28(a3)              // from the first stream to the second one
+    addi    t5, a3, 16
+    esp.vldbc.32.ip q6, t5, 0       // the floor in all lanes
+    add     t0, a2, t0
+    mv      t5, a2
+    mv      t6, t0
+    esp.vld.128.ip  q1, t5, 16      // w[0]
+    esp.vld.128.ip  q2, t6, 16      // w[1]
+    esp.vld.128.ip  q4, t5, 16      // w[2]
+    esp.vld.128.ip  q5, t6, 16      // w[3]
+    esp.ld.qacc.l.l.128.ip a5, 16
+    esp.ld.qacc.l.h.128.ip a5, 16
+    esp.ld.qacc.h.l.128.ip a5, 16
+    esp.ld.qacc.h.h.128.ip a5, -48
+    .endm
+    .macro C2_END                   // the last 32 inputs of a frame, its result, and what the next one begins with. Then a4 is the number of frames left
+    C2_28
+    mv      t5, a2
+    mv      t6, t0
+    C2_4    q7, t5, t6
+    add     a1, a1, a7
+    esp.srcmb.s8.qacc q3, t4, 1
+    esp.ld.qacc.l.l.128.ip a5, 16
+    esp.vmax.s8     q3, q3, q6
+    esp.ld.qacc.l.h.128.ip a5, 16
+    esp.vst.128.xp  q3, a0, t3
+    addi    a4, a4, -1
+    esp.ld.qacc.h.l.128.ip a5, 16
+    esp.ld.qacc.h.h.128.ip a5, -48
+    .endm
+    .set    C2_ROUND, 17 * 4        // bytes of the instructions for 16 inputs
     .align  4
     .global mmrt_p4_c1_two
     .type   mmrt_p4_c1_two, @function
 mmrt_p4_c1_two:
-    lw      a4, 0(a3)               // T
-    lw      a6, 8(a3)               // y_stride
-    lw      t4, 12(a3)              // shift
-    lw      a7, 20(a3)              // x_skip
-    lw      t2, 24(a3)              // bias
-    addi    a5, a3, 16
-    esp.vldbc.32.ip q6, a5, 0       // the floor in all lanes
-    addi    a6, a6, -16
-    li      t0, 2048 + 128
-    add     t0, a2, t0              // the odd ones
-    mv      t5, a2
-    esp.vld.128.ip  q1, t5, 16      // w[0]
-    .align  4
-1:  mv      a5, t2
-    mv      t6, t0
-    esp.vld.128.ip  q0, a1, 16      // x[0 .. 16)
-    esp.ld.qacc.l.l.128.ip a5, 16
-    esp.ld.qacc.l.h.128.ip a5, 16
-    esp.ld.qacc.h.l.128.ip a5, 16
-    esp.ld.qacc.h.h.128.ip a5, 16
-    esp.vld.128.ip  q2, t6, 16      // w[1]
-    .rept 15
-    C2_14
-    esp.vsmulas.s8.qacc.ld.incp q1, t5, q1, q0, 14
-    esp.vsmulas.s8.qacc.ld.incp q0, a1, q2, q0, 15
-    esp.vld.128.ip  q2, t6, 16
+    C2_BEGIN
+    li      t1, 16
+    sub     t1, t1, t2
+    li      t2, C2_ROUND
+    mul     t1, t1, t2
+    la      t2, .Lc2_all
+    add     t1, t1, t2
+1:  esp.vld.128.ip  q0, a1, 16      // x[0 .. 16)
+    jr      t1                      // past what there is no input for
+    .align  2
+.Lc2_all:
+    .rept 7
+    C2_32
     .endr
-    C2_14
-    mv      t5, a2
-    add     a1, a1, a7
-    esp.vsmulas.s8.qacc.ld.incp q1, t5, q1, q0, 14  // (loads w[0] for the next frame)
-    esp.vsmulas.s8.qacc q2, q0, 15
-    addi    a4, a4, -1
-    esp.srcmb.s8.qacc q3, t4, 1
-    esp.vmax.s8     q3, q3, q6
-    esp.vst.128.ip  q3, a0, 16
-    add     a0, a0, a6
-    beqz    a4, 4f
-    j       1b
-4:  ret
+.Lc2_last:
+    C2_END
+    bnez    a4, 1b
+    ret
+    .if (.Lc2_last - .Lc2_all) - 14 * C2_ROUND
+    .error "C2_ROUND is wrong"
+    .endif
     .size   mmrt_p4_c1_two, . - mmrt_p4_c1_two
+
+// void mmrt_p4_c1_long(int8_t *y, const int8_t *x, const int8_t *w, const mmrt_p4_c1_t *a)
+//
+// The same for 128 * n inputs, n from 2 on
+    .align  4
+    .global mmrt_p4_c1_long
+    .type   mmrt_p4_c1_long, @function
+mmrt_p4_c1_long:
+    C2_BEGIN
+    srli    t2, t2, 3
+    addi    t2, t2, -1              // rounds of 128 before the last
+1:  mv      t1, t2
+    esp.vld.128.ip  q0, a1, 16      // x[0 .. 16)
+2:  .rept 3
+    C2_32
+    .endr
+    addi    t1, t1, -1
+    C2_32
+    bnez    t1, 2b
+    .rept 3
+    C2_32
+    .endr
+    C2_END
+    bnez    a4, 1b
+    ret
+    .size   mmrt_p4_c1_long, . - mmrt_p4_c1_long
 
 // void mmrt_p4_cb4_rows(int8_t *dst, const uint8_t *idx, const int8_t *levels, int C)
 //

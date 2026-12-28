@@ -25,7 +25,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from net import Net, valid
+from net import Net, plan_of, valid
 from sets import C_CODE
 
 LARGEST_BIAS = (1 << 19) - 1  # the S3 adds up in 20 bits
@@ -90,29 +90,31 @@ class Chip(nn.Module):
             for j, conv in enumerate(block.convs):
                 put(f"{i}.{j}.dw", conv.dw.weight[:, 0])
                 fold(f"{i}.{j}.pw", conv.pw, conv.bn)
-            put(f"{i}.se1", block.se1.weight)
-            put(f"{i}.se2", block.se2.weight)
+            if block.se1 is not None:
+                put(f"{i}.se1", block.se1.weight)
+                put(f"{i}.se2", block.se2.weight)
             if block.res is not None:
                 fold(f"{i}.res", block.res, block.rbn)
         put("out", net.out.weight[:, :, 0], net.out.bias)
 
     def layers(self):
-        for i, (_, repeats, _, _) in enumerate(self.plan):
-            for j in range(repeats):
+        for i, shape in enumerate(self.plan):
+            for j in range(shape.repeats):
                 yield f"{i}.{j}.dw"
                 yield f"{i}.{j}.pw"
-            yield f"{i}.se1"
-            yield f"{i}.se2"
-            if repeats > 1:
+            if shape.knob:
+                yield f"{i}.se1"
+                yield f"{i}.se2"
+            if shape.shortcut:
                 yield f"{i}.res"
         yield "out"
 
     def around(self, layer):
         """the names of the activations before and behind a layer"""
         if layer == "out":
-            return f"{len(self.plan) - 1}.z", "y"
+            return self.behind(len(self.plan) - 1), "y"
         i, *rest = layer.split(".")
-        before_block = "in" if i == "0" else f"{int(i) - 1}.z"
+        before_block = "in" if i == "0" else self.behind(int(i) - 1)
         if rest == ["se1"]:
             return f"{i}.m", f"{i}.h"
         if rest == ["se2"]:
@@ -121,8 +123,14 @@ class Chip(nn.Module):
             return before_block, f"{i}.z"
         j, kind = rest
         if kind == "pw":
-            return f"{i}.{j}.d", f"{i}.{j}.p"
+            shape = self.plan[int(i)]  # into a sum both sides have to come with the same exponent
+            sum_next = int(j) == shape.repeats - 1 and shape.shortcut and not shape.knob
+            return f"{i}.{j}.d", f"{i}.z" if sum_next else f"{i}.{j}.p"
         return before_block if j == "0" else f"{i}.{int(j) - 1}.p", f"{i}.{j}.d"
+
+    def behind(self, i):
+        """the name of what comes out of block i"""
+        return f"{i}.z" if self.plan[i].end else f"{i}.{self.plan[i].repeats - 1}.p"
 
     def four(self, layer):
         """has this layer weights of 4 bits, that is 16 levels?"""
@@ -184,28 +192,33 @@ class Chip(nn.Module):
         """as Net.forward(), without the characters"""
         mask = valid(n, x.shape[-1])
         x, x_name = self.act("in", x) * mask, "in"
-        for i, (_, repeats, kernel, stride) in enumerate(self.plan):
-            before, before_name = x, x_name
-            for j in range(repeats):
-                last = j == repeats - 1
+        for i, shape in enumerate(self.plan):
+            kernel, before, before_name = shape.kernel, x, x_name
+            for j in range(shape.repeats):
+                last = j == shape.repeats - 1
                 weight = self.weight(f"{i}.{j}.dw")
-                x = F.conv1d(x, weight[:, None], None, stride if last else 1, kernel // 2, groups=len(weight))
-                if last and stride == 2:
+                x = F.conv1d(x, weight[:, None], None, shape.step(j), kernel // 2, groups=len(weight))
+                if shape.step(j) == 2:
                     n = (n - 1) // 2 + 1
                     mask = valid(n, x.shape[-1])
                 x = self.act(f"{i}.{j}.d", x) * mask
-                x = self.pointwise(f"{i}.{j}.pw", x, f"{i}.{j}.d")
-                x = self.act(f"{i}.{j}.p", x, -128 if last else 0) * mask
-            volume = self.act(f"{i}.m", (x * mask).sum(-1, True) / n[:, None, None])
-            volume = self.act(f"{i}.h", self.pointwise(f"{i}.se1", volume, f"{i}.m"), 0)
-            volume = torch.sigmoid(self.act(f"{i}.g", self.pointwise(f"{i}.se2", volume, f"{i}.h")))
-            if self.quant:  # the chip looks the sigmoid up in a table, in steps of 1/128
-                volume = volume + (torch.floor(volume * 128 + 0.5).clamp(0, 127) / 128 - volume).detach()
-            x = self.act(f"{i}.z", x * volume)
-            if repeats > 1:
-                shortcut = self.pointwise(f"{i}.res", before[:, :, ::stride], before_name)
+                layer = f"{i}.{j}.pw"
+                x = self.pointwise(layer, x, f"{i}.{j}.d")
+                x = self.act(self.around(layer)[1], x, -128 if last and shape.end else 0) * mask
+            x_name = self.behind(i)
+            if not shape.end:
+                continue
+            if shape.knob:
+                volume = self.act(f"{i}.m", (x * mask).sum(-1, True) / n[:, None, None])
+                volume = self.act(f"{i}.h", self.pointwise(f"{i}.se1", volume, f"{i}.m"), 0)
+                volume = torch.sigmoid(self.act(f"{i}.g", self.pointwise(f"{i}.se2", volume, f"{i}.h")))
+                if self.quant:  # the chip looks the sigmoid up in a table, in steps of 1/128
+                    volume = volume + (torch.floor(volume * 128 + 0.5).clamp(0, 127) / 128 - volume).detach()
+                x = self.act(f"{i}.z", x * volume)
+            if shape.shortcut:
+                shortcut = self.pointwise(f"{i}.res", before[:, :, :: abs(shape.stride)], before_name)
                 x = self.act(f"{i}.z", x + self.act(f"{i}.z", shortcut))
-            x, x_name = F.relu(x) * mask, f"{i}.z"
+            x = F.relu(x) * mask
         y = self.act("y", self.pointwise("out", x, x_name))
         return (y + self.tie(y) if self.quant else y), n, None, None
 
@@ -330,7 +343,8 @@ class Chip(nn.Module):
         input, averaged over real speech.
 
         (To compare with the averages of the full-precision network does not work: a few frames have huge values
-        there, which the chip rightly cuts off.)"""
+        there, which the chip rightly cuts off.) Only once: a second time it would begin with its own result and overdo
+        it."""
         self.exact_bias = {
             layer: self.b[key(layer)].detach().clone() for layer in self.layers() if key(layer) in self.b
         }
@@ -348,6 +362,7 @@ class Chip(nn.Module):
             "power": {layer: power.detach().cpu().clone() for layer, power in self.power.items()},
             "bits": self.bits,
             "keep": list(self.keep),
+            "strides": [shape.stride for shape in self.plan],
         }
 
     def set_extra_state(self, state):
@@ -359,7 +374,7 @@ class Chip(nn.Module):
     @staticmethod
     def load(weights, where="cpu"):
         with torch.random.fork_rng(devices=[]):  # a new Net draws random weights: that must not change a training
-            chip = Chip(Net(weights["w.out"].shape[0] - 1)).to(where)
+            chip = Chip(Net(weights["w.out"].shape[0] - 1, plan=plan_of(weights))).to(where)
         chip.load_state_dict(weights)
         return chip.eval()
 
@@ -368,22 +383,25 @@ class Chip(nn.Module):
         """an .mmrt file (mmrt/mmrt.h describes it)  -> its size in bytes"""
         file = File()
         x = file.tensor(80, self.e["in"])
-        for i, (outputs, repeats, _, stride) in enumerate(self.plan):
-            before = x
-            for j in range(repeats):
-                last = j == repeats - 1
-                x = self.write_depthwise(file, f"{i}.{j}.dw", x, stride if last else 1)
-                x = self.write_pointwise(file, f"{i}.{j}.pw", x, relu=not last)
-            volume = file.op(3, x, file.tensor(outputs, self.e[f"{i}.m"]), exponent_a=file.exponent[x])
-            volume = self.write_pointwise(file, f"{i}.se1", volume, relu=True)
-            volume = self.write_pointwise(file, f"{i}.se2", volume)
-            volume = file.table(volume, lambda v: 1 / (1 + np.exp(-v)), -7)
-            end = self.e[f"{i}.z"]
-            x = file.op(5, x, file.tensor(outputs, end), volume, exponent_a=file.exponent[x], exponent_b=-7)
-            if repeats > 1:
-                shortcut = self.write_pointwise(file, f"{i}.res", before, stride=stride)
-                x = file.op(6, x, file.tensor(outputs, end), shortcut, exponent_a=end, exponent_b=end)
-            x = file.table(x, lambda v: np.maximum(v, 0), end)
+        for i, shape in enumerate(self.plan):
+            outputs, before = shape.outputs, x
+            for j in range(shape.repeats):
+                last = j == shape.repeats - 1
+                x = self.write_depthwise(file, f"{i}.{j}.dw", x, shape.step(j))
+                x = self.write_pointwise(file, f"{i}.{j}.pw", x, relu=not (last and shape.end))
+            if not shape.end:
+                continue
+            z = self.e[f"{i}.z"]
+            if shape.knob:
+                volume = file.op(3, x, file.tensor(outputs, self.e[f"{i}.m"]), exponent_a=file.exponent[x])
+                volume = self.write_pointwise(file, f"{i}.se1", volume, relu=True)
+                volume = self.write_pointwise(file, f"{i}.se2", volume)
+                volume = file.table(volume, lambda v: 1 / (1 + np.exp(-v)), -7)
+                x = file.op(5, x, file.tensor(outputs, z), volume, exponent_a=file.exponent[x], exponent_b=-7)
+            if shape.shortcut:
+                shortcut = self.write_pointwise(file, f"{i}.res", before, stride=abs(shape.stride))
+                x = file.op(6, x, file.tensor(outputs, z), shortcut, exponent_a=z, exponent_b=z)
+            x = file.table(x, lambda v: np.maximum(v, 0), z)
         y = self.write_pointwise(file, "out", x)
         return file.save(path, y, len(self.w["out"]))
 

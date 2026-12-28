@@ -1,6 +1,6 @@
 """thai_stt: Thai speech to text on the board itself (ESP32-S3 with 8 MB PSRAM). No sound leaves the board.
 
-The model (6.2 MB, 4-bit weights) and the language model (4.3 MB) lie in the chip's flash, in partitions named "model" and "words";
+The model (6.2 MB, 8-bit weights) and the language model (3.9 MB) lie in the chip's flash, in partitions named "model" and "words";
 `esphome run` over USB writes them there. Or the model comes over HTTP at every start (model_url), checked against its .md5; then the
 language model is built into the app itself.
 The app feeds 16 kHz sound from its microphone. A voice alone begins a recording, or start() and stop() mark what to write down;
@@ -129,14 +129,14 @@ async def to_code(config):
     if CONF_MODEL in config:
         files["model"], _ = fetch(config[CONF_MODEL], b"MMRT", "model")
         if lm:
-            files["words"], _ = fetch(lm, b"TLM2", "language model")
+            files["words"], _ = fetch(lm, b"TLM3", "language model")
         include_builtin_idf_component("esp_partition")
     else:
         cg.add(var.set_url(config[CONF_MODEL_URL]))
         cg.add_define("THAI_STT_FROM_NET")
         include_builtin_idf_component("esp_http_client")
         if lm:
-            path, md5 = fetch(lm, b"TLM2", "language model")
+            path, md5 = fetch(lm, b"TLM3", "language model")
             cg.add_define("THAI_STT_LM", str(path))
             cg.add_define("THAI_STT_LM_MD5", md5)       # a new file under the same name: compile again
     # mmrt/CMakeLists.txt reads this: the files become part of the image that is written over USB (firmware.factory.bin)

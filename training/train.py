@@ -26,9 +26,11 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
+from bits import spread
 from chip import Chip
+from even import even
 from hear import device, load, load_mel, read, wrong
-from net import Net, load_english, padded
+from net import Net, load_english, padded, valid
 from sets import DATA, ENGLISH, RUNS, SR, Set, exam_sentences, rows, units
 
 
@@ -52,8 +54,14 @@ def arguments():
     how.add_argument(
         "--chip", type=int, default=0, choices=(0, 4, 8), help="compute as the chip, weights of 4 or 8 bits"
     )
+    how.add_argument("--bytes", type=int, help="with --chip 4: keep 8 bits in as many layers as fit into such a file")
     how.add_argument("--child", help="with --chip: go on with this network instead of a rounded copy of the parent")
-    how.add_argument("--teach", type=float, default=1.0, help="with --chip: how much the parent's opinion counts")
+    how.add_argument("--parent", help="learn from this network, too. With --chip: instead of from --init")
+    how.add_argument("--teach", type=float, default=1.0, help="how much the parent's opinion counts")
+    how.add_argument(
+        "--alike", type=float, default=0.0, help="and how much it counts what its blocks say, less and less"
+    )
+    how.add_argument("--alike-from", type=int, default=1, metavar="BLOCK", help="the first block that counts")
     how.add_argument("--epochs", type=float, default=40, help="how long")
     how.add_argument("--steps", type=int, help="how long, instead of --epochs")
     how.add_argument("--seconds", type=int, default=1000, help="sound in one step; less needs less memory")
@@ -94,7 +102,7 @@ def plan(sets, weights, seconds, seed, speed):
             frames = padded(samples)
             batch = waiting.setdefault(frames, [])
             batch.append((s, i, v, samples))
-            if len(batch) >= max(4, min(256, int(seconds * 100 / frames))):
+            if len(batch) >= max(4, min(max(256, seconds // 4), int(seconds * 100 / frames))):
                 yield epoch, frames, batch, int(rng.integers(1 << 62))
                 waiting[frames] = []
                 full += 1
@@ -241,23 +249,56 @@ def distance(scores, frames, parent, speaks):
     return (apart * inside * speaks[:, None]).sum() / len(frames)
 
 
-def begin(a, sets, weights, where, mel):
-    """-> the network that learns, its parent (only with --chip)"""
-    net = Net(512, len(units()[1]))
-    load_english(net, f"{ENGLISH}/model_weights.ckpt")
+class Alike:
+    """What comes out of the blocks of a network and of its parent. The scores say little about how the parent came to
+    them: most of the time they say that nothing new was spoken"""
+
+    def __init__(self, net, parent, first=1):
+        """first: the first block that has to be alike. A frame may be as long as several of the parent's"""
+        self.blocks, self.seen, mine, right = {}, {}, 1, 1  # how many frames of 10 ms are in one of the network's
+        for i, (block, other) in enumerate(zip(net.blocks, parent.blocks)):
+            mine, right = mine * block.stride, right * other.stride
+            if i >= first:
+                self.blocks[i] = mine, right, block.who
+                block.show = lambda y, key=(0, i): self.seen.update({key: y})
+                other.show = lambda y, key=(1, i): self.seen.update({key: y})
+        self.longest = mine
+
+    def __call__(self, n, speaks):
+        """how far apart they are, as a part of what the parent's blocks say: the average of the blocks, summed over the
+        frames of a clip, the average of the clips. n: frames of 10 ms. Below zero the ReLU makes everything the same"""
+        total = 0
+        for i, (frame, parents, channels) in self.blocks.items():
+            mine, right = self.seen[0, i].float(), self.seen[1, i][:, channels, :: frame // parents].float()
+            apart = torch.where(right > 0, mine - right, F.relu(mine)).square().sum(1)
+            inside = valid(-(-n // frame), mine.shape[2])[:, 0]
+            usual = (F.relu(right).square().sum(1) * inside).sum() / inside.sum()
+            total = total + (apart * inside * speaks[:, None]).sum() / usual * frame / self.longest
+        self.seen.clear()
+        return total / len(self.blocks) / len(n)
+
+
+def begin(a, sets, weights, where, mel, say):
+    """-> the network that learns, its parent (only with --chip or --parent)"""
     if a.init:
-        net.load_state_dict(torch.load(a.init, map_location="cpu", weights_only=True)["net"])
-    net.to(where)
+        net = load(a.init, where)
+    else:
+        net = Net(512, len(units()[1]))
+        load_english(net, f"{ENGLISH}/model_weights.ckpt")
+        net.to(where)
+    parent = load(a.parent, where) if a.parent else net.eval() if a.chip else None
     if not a.chip:
-        return net, None
-    parent = net.eval()
+        return net, parent
     if a.child:
         return load(a.child, where), parent
-    net = Chip(parent, bits=a.chip).to(where)
     clean, batches = Batches(sets), plan(sets, weights, 300, 99, 0)
     some = [clean[next(batches)] for _ in range(12)]  # an hour of sound chooses the scales
-    net.calibrate([mel(sound.to(where), n.to(where), frames) for _, frames, sound, n, *_ in some])
-    return net, parent
+    some = [mel(sound.to(where), n.to(where), frames) for _, frames, sound, n, *_ in some]
+    eight = {"int8": spread(net, some[:4], some[4:], a.bytes, say)} if a.bytes else {}
+    chip = Chip(net, bits=a.chip, **eight).to(where)
+    even(chip, some, say)
+    chip.calibrate(some)
+    return chip, parent
 
 
 def make_optimizer(a, net, where):
@@ -278,9 +319,17 @@ def numbers_of(net):
     return [v for v in net.state_dict().values() if torch.is_tensor(v) and v.is_floating_point()]
 
 
+def ours(process):
+    """is it a training that somebody started in this folder, like this one?"""
+    try:
+        return os.path.samefile(f"/proc/{process}/cwd", ".")
+    except OSError:  # a program of somebody else, or it has ended
+        return False
+
+
 class Polite(threading.Thread):
     """How busy are other programs on this NVIDIA card? The training rests in proportion, so that they keep
-    their speed"""
+    their speed. Two trainings side by side do not count each other"""
 
     def __init__(self):
         super().__init__(daemon=True)
@@ -293,7 +342,7 @@ class Polite(threading.Thread):
             try:
                 lines = subprocess.run(ask, capture_output=True, text=True, timeout=20).stdout.splitlines()
                 fields = [line.split() for line in lines if line.split() and line.split()[0].isdigit()]
-                busy = sum(float(f[3]) for f in fields if int(f[1]) != os.getpid() and f[3] != "-")
+                busy = sum(float(f[3]) for f in fields if f[3] != "-" and not ours(f[1]))
                 self.others = 0.5 * self.others + 0.5 * busy
             except (OSError, ValueError, IndexError, subprocess.SubprocessError):
                 pass  # no answer this time
@@ -375,11 +424,12 @@ def main():
 
     mel = load_mel(where)
     exam = Exam(a.exam, mel)
-    net, parent = begin(a, sets, weights, where, mel)
+    net, parent = begin(a, sets, weights, where, mel, say)
     if parent:
         say("parent", exam(parent)[0])
-        say("child" if a.child else "rounded only", exam(net)[0])
+        say("child" if a.child or not a.chip else "rounded only", exam(net)[0])
     average = copy.deepcopy(net).eval()  # of the weights over the last steps: this one is examined and saved
+    alike = Alike(net, parent, a.alike_from) if a.alike else None
     optimizer = make_optimizer(a, net, where)
     step, best = 0, math.inf
     if os.path.exists(f"{out}/last.pt"):
@@ -408,7 +458,8 @@ def main():
     heard, rested, started, lap, begun = 0.0, 0.0, time.time(), time.time(), step
     net.train()
     while step < total:
-        rate = a.lr * min(1, (step + 1) / a.warm) * (0.5 + 0.5 * math.cos(math.pi * min(1, step / total))) + 1e-6
+        decay = 0.5 + 0.5 * math.cos(math.pi * min(1, step / total))
+        rate = a.lr * min(1, (step + 1) / a.warm) * decay + 1e-6
         for group in optimizer.param_groups:
             group["lr"] = rate * group["factor"]
         epoch, frames, sound, n, pieces, piece_count, chars, char_count = next(batches)
@@ -421,14 +472,20 @@ def main():
         with torch.autocast(where, dtype=torch.bfloat16, enabled=not a.chip):
             scores, scores_n, middle, middle_n = net(features, n)
         loss = ctc(scores, scores_n, pieces, piece_count)
-        if a.chip:
+        second, both = torch.zeros((), device=where), loss
+        if parent:
             with torch.no_grad(), torch.autocast(where, dtype=torch.bfloat16):
                 opinion = parent(features, n)[0].float().log_softmax(1)
             second = distance(scores, scores_n, opinion, (piece_count > 0).to(where))
-        else:
-            second = ctc(middle, middle_n, chars, char_count)
+            both = both + a.teach * second
+            if alike:
+                third = alike(n, (piece_count > 0).to(where))
+                second, both = second + third, both + a.alike * decay * third
+        if middle is not None:
+            third = ctc(middle, middle_n, chars, char_count)
+            second, both = second + third, both + 0.3 * third
         optimizer.zero_grad(set_to_none=True)
-        (loss + (a.teach if a.chip else 0.3) * second).backward()
+        both.backward()
         most = 1e9 if usual is None else 2.5 * usual
         gradient = torch.nn.utils.clip_grad_norm_(parameters, most, foreach=where == "cuda" or None)
         optimizer.step()

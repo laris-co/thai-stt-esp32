@@ -5,7 +5,9 @@
 // tie728_s8_conv2d_11c16 / tie728_s8_vector_round_result
 // (https://github.com/espressif/esp-dl, MIT License, Copyright (c) 2021 Espressif Systems).
 
-    .text
+// In the fast memory: out of the flash the two cores get their instructions through one cache, a word of 4 bytes in a cycle for both of them, and these loops need
+// one in every cycle. A layer took 15 % longer with both cores in them than with one.
+    .section .iram1.mmrt_s3, "ax"
     .align 4
 
 // void mmrt_s3_conv1x1_row(int8_t *y, const int8_t *x, const int8_t *w, const mmrt_s3_c1_t *a)
@@ -106,52 +108,38 @@ mmrt_s3_conv1x1_row:
 
 // void mmrt_s3_c1_beat(int8_t *y, const int8_t *x, const mmrt_s3_c1b_t *a)
 //
-// The same for frames of 256 inputs, about 7 % faster (the rounding is already in the bias, a group's last two multiplications load the first weights of the
-// next one, nothing is decided inside), and out of two streams of weights that lie in two different 64 KB blocks of the SRAM, for both cores at the same time.
+// The same for frames of 32 * n inputs, n from 1 to 8, about 9 % faster (the rounding is already in the bias, a group's last two multiplications load the first
+// weights of the next one, nothing is decided inside, and the end of a group waits for nothing), and out of two streams of weights that lie in two different
+// 64 KB blocks of the SRAM, for both cores at the same time.
 // In every block only one core can read in one cycle. Here a core changes the block with every load: one cycle this one, one cycle that one. If the cores
 // meet in a block, one of them waits a single cycle, and from then on each reads where the other one is not. 16 inputs take 17 loads, their weights and the
 // sound (which lies in a third block), so the sound takes the place now of the one stream and now of the other: that way the beat holds.
-// With k = (input - 2) mod 32, stream a has the rows with k even below 15 and with k odd from 15 to 30, stream b the others: 128 of 256 each.
+// With k = (input - 2) mod 32, stream a has the rows with k even below 15 and with k odd from 15 to 30, stream b the others: half of them each.
 //   a: bias_q (never NULL; 2^(shift-1) added), groups, shift, floor (0 for relu, else 0x80808080), frames, x_step (bytes from one frame's inputs to the
-//      next's), y_step (from the end of one frame's output to the start of the next), stream a, stream b
+//      next's), y_step (from the end of one frame's output to the start of the next), stream a, stream b, n - 1
 // Reads 32 bytes past stream b and 64 past the bias.
-    .macro BIAS                 // of the next group
-    ee.ld.qacc_l.l.128.ip a6, 16
-    ee.ld.qacc_l.h.32.ip  a6, 16
-    ee.ld.qacc_h.l.128.ip a6, 16
-    ee.ld.qacc_h.h.32.ip  a6, 16
+//
+// The chip's own loop, which costs nothing, goes over the groups. The inputs lie one after the other without a loop, and with fewer than 256 of them a group
+// begins further down. So the loop's begin and end are set by hand: they may lie further apart than the instruction for it allows, but the first one has to be
+// a whole word at a multiple of 4. That is why every 32 inputs take instructions of 4 bytes only: 136 bytes.
+    .macro C1_14 a b                // 14 of 16 inputs
+    ee.vsmulas.s8.qacc.ld.incp q1, \a, q1, q0, 0
+    ee.vsmulas.s8.qacc.ld.incp q2, \b, q2, q0, 1
+    ee.vsmulas.s8.qacc.ld.incp q1, \a, q1, q0, 2
+    ee.vsmulas.s8.qacc.ld.incp q2, \b, q2, q0, 3
+    ee.vsmulas.s8.qacc.ld.incp q1, \a, q1, q0, 4
+    ee.vsmulas.s8.qacc.ld.incp q2, \b, q2, q0, 5
+    ee.vsmulas.s8.qacc.ld.incp q1, \a, q1, q0, 6
+    ee.vsmulas.s8.qacc.ld.incp q2, \b, q2, q0, 7
+    ee.vsmulas.s8.qacc.ld.incp q1, \a, q1, q0, 8
+    ee.vsmulas.s8.qacc.ld.incp q2, \b, q2, q0, 9
+    ee.vsmulas.s8.qacc.ld.incp q1, \a, q1, q0, 10
+    ee.vsmulas.s8.qacc.ld.incp q2, \b, q2, q0, 11
+    ee.vsmulas.s8.qacc.ld.incp q1, \a, q1, q0, 12
+    ee.vsmulas.s8.qacc.ld.incp q2, \b, q2, q0, 13
     .endm
-    .macro C1_EVEN              // the first 14 inputs of 16, in an even and in an odd group of 16
-    ee.vsmulas.s8.qacc.ld.incp q1, a5, q1, q0, 0
-    ee.vsmulas.s8.qacc.ld.incp q2, a11, q2, q0, 1
-    ee.vsmulas.s8.qacc.ld.incp q1, a5, q1, q0, 2
-    ee.vsmulas.s8.qacc.ld.incp q2, a11, q2, q0, 3
-    ee.vsmulas.s8.qacc.ld.incp q1, a5, q1, q0, 4
-    ee.vsmulas.s8.qacc.ld.incp q2, a11, q2, q0, 5
-    ee.vsmulas.s8.qacc.ld.incp q1, a5, q1, q0, 6
-    ee.vsmulas.s8.qacc.ld.incp q2, a11, q2, q0, 7
-    ee.vsmulas.s8.qacc.ld.incp q1, a5, q1, q0, 8
-    ee.vsmulas.s8.qacc.ld.incp q2, a11, q2, q0, 9
-    ee.vsmulas.s8.qacc.ld.incp q1, a5, q1, q0, 10
-    ee.vsmulas.s8.qacc.ld.incp q2, a11, q2, q0, 11
-    ee.vsmulas.s8.qacc.ld.incp q1, a5, q1, q0, 12
-    ee.vsmulas.s8.qacc.ld.incp q2, a11, q2, q0, 13
-    .endm
-    .macro C1_ODD
-    ee.vsmulas.s8.qacc.ld.incp q1, a11, q1, q0, 0
-    ee.vsmulas.s8.qacc.ld.incp q2, a5, q2, q0, 1
-    ee.vsmulas.s8.qacc.ld.incp q1, a11, q1, q0, 2
-    ee.vsmulas.s8.qacc.ld.incp q2, a5, q2, q0, 3
-    ee.vsmulas.s8.qacc.ld.incp q1, a11, q1, q0, 4
-    ee.vsmulas.s8.qacc.ld.incp q2, a5, q2, q0, 5
-    ee.vsmulas.s8.qacc.ld.incp q1, a11, q1, q0, 6
-    ee.vsmulas.s8.qacc.ld.incp q2, a5, q2, q0, 7
-    ee.vsmulas.s8.qacc.ld.incp q1, a11, q1, q0, 8
-    ee.vsmulas.s8.qacc.ld.incp q2, a5, q2, q0, 9
-    ee.vsmulas.s8.qacc.ld.incp q1, a11, q1, q0, 10
-    ee.vsmulas.s8.qacc.ld.incp q2, a5, q2, q0, 11
-    ee.vsmulas.s8.qacc.ld.incp q1, a11, q1, q0, 12
-    ee.vsmulas.s8.qacc.ld.incp q2, a5, q2, q0, 13
+    .macro C1_LOAD a                // q2 = [a], a += 16, in 4 bytes: a plain load has 3 (q4 stays as it is)
+    ee.vmax.s8.ld.incp q2, \a, q4, q4, q4
     .endm
 
     .align 4
@@ -168,43 +156,61 @@ mmrt_s3_c1_beat:
     ee.movi.32.q q6, a6, 1
     ee.movi.32.q q6, a6, 2
     ee.movi.32.q q6, a6, 3
-    movi    a13, 7
+    l32i    a7, a4, 36          // n - 1
+    movi    a8, .Lcb_last
+    slli    a5, a7, 7
+    slli    a7, a7, 3
+    sub     a8, a8, a5
+    sub     a8, a8, a7          // where a group of so many inputs begins
+    movi    a5, .Lcb_end
+    wsr.lbeg a8
+    wsr.lend a5
 .Lcb_frame:
     l32i    a5, a4, 28          // stream a
     l32i    a11, a4, 32         // stream b
     l32i    a6, a4, 0           // bias_q
     l32i    a7, a4, 4           // groups
+    ee.ld.qacc_l.l.128.ip a6, 16
     ee.vld.128.ip q1, a11, 16
-    BIAS
-    ee.vld.128.ip q2, a11, 16
-    j       .Lcb_group
-    .align 4
-.Lcb_group:
+    ee.ld.qacc_l.h.32.ip  a6, 16
     mov     a9, a3
+    ee.ld.qacc_h.l.128.ip a6, 16
+    ee.vld.128.ip q2, a11, 16
+    ee.ld.qacc_h.h.32.ip  a6, 16
     ee.vld.128.ip q0, a9, 16
-    loop    a13, .Lcb_last
-    C1_EVEN
+    addi    a7, a7, -1
+    wsr.lcount a7
+    isync
+    jx      a8
+    .align 4
+    .rept 7
+    C1_14 a5, a11
     ee.vsmulas.s8.qacc.ld.incp q1, a5, q1, q0, 14
     ee.vsmulas.s8.qacc.ld.incp q0, a9, q2, q0, 15   // the next 16 inputs
-    ee.vld.128.ip q2, a5, 16
-    C1_ODD
+    C1_LOAD a5
+    C1_14 a11, a5
     ee.vsmulas.s8.qacc.ld.incp q1, a11, q1, q0, 14
     ee.vsmulas.s8.qacc.ld.incp q0, a9, q2, q0, 15
-    ee.vld.128.ip q2, a11, 16
+    C1_LOAD a11
+    .endr
 .Lcb_last:
-    C1_EVEN
+    C1_14 a5, a11
     ee.vsmulas.s8.qacc.ld.incp q1, a5, q1, q0, 14
     ee.vsmulas.s8.qacc.ld.incp q0, a9, q2, q0, 15
-    ee.vld.128.ip q2, a5, 16
-    C1_ODD
+    C1_LOAD a5
+    C1_14 a11, a5
     ee.vsmulas.s8.qacc.ld.incp q1, a11, q1, q0, 14
     ee.vsmulas.s8.qacc.ld.incp q2, a11, q2, q0, 15
-    addi    a7, a7, -1
+    mov     a9, a3
     ee.srcmb.s8.qacc q3, a10, 0
-    BIAS
+    ee.ld.qacc_l.l.128.ip a6, 16    // the bias of the next group. Two loads into the same half, one after the other, would wait for each other
+    ee.vld.128.ip q0, a9, 16
+    ee.ld.qacc_l.h.32.ip  a6, 16
     ee.vmax.s8 q3, q3, q6
+    ee.ld.qacc_h.l.128.ip a6, 16
     ee.vst.128.ip q3, a2, 16
-    bnez    a7, .Lcb_group
+    ee.ld.qacc_h.h.32.ip  a6, 16
+.Lcb_end:
     add     a2, a2, a15
     add     a3, a3, a14
     addi    a12, a12, -1
@@ -711,6 +717,35 @@ mmrt_s3_cb4_beat:
     bnez    a6, .Lcbt_32
     retw
     .size   mmrt_s3_cb4_beat, .-mmrt_s3_cb4_beat
+
+// void mmrt_s3_int8_beat(int8_t *a, int8_t *b, const int8_t *rows, int n32)
+//
+// The same for 32 * n32 rows of weights that have 8 bits already.
+    .macro COPY2 one, two
+    ee.vld.128.ip q0, a4, 16
+    ee.vld.128.ip q1, a4, 16
+    ee.vst.128.ip q0, \one, 16
+    ee.vst.128.ip q1, \two, 16
+    .endm
+    .align 4
+    .global mmrt_s3_int8_beat
+    .type   mmrt_s3_int8_beat, @function
+mmrt_s3_int8_beat:
+    entry   a1, 32
+    movi    a10, 7
+.Lib_32:
+    COPY2   a3, a3
+    loop    a10, .Lib_1
+    COPY2   a2, a3
+.Lib_1:
+    COPY2   a2, a2
+    loop    a10, .Lib_2
+    COPY2   a3, a2
+.Lib_2:
+    addi    a5, a5, -1
+    bnez    a5, .Lib_32
+    retw
+    .size   mmrt_s3_int8_beat, .-mmrt_s3_int8_beat
 
 // void mmrt_s3_dw2d_px(int8_t *y, const int8_t *x, const int8_t *w, const mmrt_s3_dw2d_t *a)
 //

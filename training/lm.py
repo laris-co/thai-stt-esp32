@@ -183,51 +183,97 @@ class Model:
 
 # ---- the file for the chip
 
+LINE = 64  # bytes that the caches of the chips fetch in one go
+LONG = 42  # a list of more entries gets a bit for every piece in front
 
-def mix(x):
-    """a hash, the same as in beam.c"""
-    x = x ^ x >> np.uint64(30)
-    x = x * np.uint64(0xBF58476D1CE4E5B9)
-    x = x ^ x >> np.uint64(27)
-    x = x * np.uint64(0x94D049BB133111EB)
-    return x ^ x >> np.uint64(31)
+
+def tree(levels):
+    """levels: {k: (sequences of k pieces, sorted, what the last piece costs, the back-off)}, costs and back-offs in
+    steps of 1/8  -> the file. All pieces that may follow a sequence are one list, and the lists of what follows
+    them stand right behind it. beam.c says how lists look"""
+    order, begin, follows, entries = max(levels), {}, {}, {}
+    for k in range(1, order + 1):
+        sequences, cost, back_off = levels[k]
+        after = levels[k + 1][0] >> np.uint64(BITS) if k < order else sequences[:0]
+        # the followers of sequence i stand from begin[i] to begin[i] + follows[i] among the sequences of one piece more
+        begin[k], end = (np.searchsorted(after, sequences, side).tolist() for side in ("left", "right"))
+        follows[k] = [b - a for a, b in zip(begin[k], end)]
+        words = (sequences & last(1)).astype(np.int64) | cost.astype(np.int64) << 10 | back_off.astype(np.int64) << 17
+        entries[k] = (words | (np.array(follows[k]) > 0) << 23).tolist()
+    file, holes = bytearray(32 + 6 * (END + 1)), []
+
+    def room(size):
+        """a place for a list, all of it in one line if it can be: in a hole that is left not far away, or at the end"""
+        for h, (at, free) in enumerate(holes):
+            if size <= free:
+                holes[h] = at + size, free - size
+                return at
+        at, free = len(file), -len(file) % LINE
+        if free < min(size, LINE):
+            holes.append((at, free))
+            del holes[:-8]
+            at += free
+        file.extend(bytes(at - len(file) + size))
+        return at
+
+    def put(at, *numbers):
+        for number in numbers:
+            file[at : at + 3] = number.to_bytes(3, "little")
+            at += 3
+
+    def place(k, i, answer):
+        """the list of what follows sequence i of k pieces, and behind it all that follows its entries. Where it
+        lies gets written at `answer`"""
+        some = range(begin[k][i], begin[k][i] + follows[k][i])
+        words, more = [entries[k + 1][j] for j in some], [j for j in some if k + 1 < order and follows[k + 1][j]]
+        if len(some) > LONG:
+            at = len(file) + -(len(file) + 3 * len(more)) % LINE + 3 * len(more)
+            kind, bits, ends, places = 3, 0, 0, 0
+            for n, word in enumerate(words):
+                piece, followed = word & 1023, word >> 23
+                words[n] = word & ~1023 | followed * places
+                places += followed
+                if piece == END:
+                    ends = word & ~1023 | 1  # not 0: it is there
+                else:
+                    bits |= 1 << piece
+            words = [ends] + words[: bits.bit_count()]
+            file.extend(bytes(at - len(file)) + bits.to_bytes(64, "little") + bytes(3 * len(words)))
+            put(at + 64, *words)
+            answers = [at - 3 * n - 3 for n in range(len(more))]
+        else:
+            kind = len(some) if len(some) < 3 else 0
+            size = 3 * (len(some) + len(more)) + (not kind)
+            at = room(size)
+            if not kind:
+                file[at] = len(some)
+            put(at + (not kind), *words)
+            answers = [at + size - 3 * (len(more) - n) for n in range(len(more))]
+        put(answer, at | kind << 22)
+        for j, a in zip(more, answers):
+            place(k + 1, j, a)
+
+    for i, piece in enumerate((levels[1][0]).tolist()):
+        put(32 + 6 * piece, entries[1][i])
+        if follows[1][i]:
+            place(1, i, 35 + 6 * piece)
+    file.extend(bytes(-len(file) % 4))
+    file[:32] = np.array([0x334D4C54, len(file), order, START, END, 0, 0, 0], np.uint32).tobytes()
+    if len(file) >= 1 << 22:
+        raise ValueError(f"{len(file)} bytes: a place in the file has 22 bits. Take fewer --entries")
+    return bytes(file)
 
 
 def write(model, path):
-    """A hash table, four of five places taken. An entry has 4 bytes: 19 bits of the hash, by which it is
-    recognised, 7 bits for the probability and 6 for the back-off, both as -8 * log. It lies at its place, or at
-    the next free one behind it"""
-    tables = model.table
-    sequences = np.concatenate([tables[k][0] | np.uint64(k << 60) for k in tables])
+    def steps(values, most):
+        return np.clip(np.rint(-8 * np.log(values)), 0, most).astype(np.uint32)
 
-    def steps(column, most):
-        values = -8 * np.log(np.concatenate([table[column] for table in tables.values()]))
-        return np.clip(np.rint(values), 0, most).astype(np.uint32)
-
-    entry = steps(1, 127) << 6 | steps(2, 63)
-    hashes = mix(sequences)
-    mark = (hashes & np.uint64(0x7FFFF)).astype(np.uint32)
-    mark[mark == 0] = 1  # 0 is a free place
-    entry |= mark << 13
-    size = int(len(sequences) / 0.8) + 7
-    at = ((hashes >> np.uint64(32)) * np.uint64(size) >> np.uint64(32)).astype(np.int64)
-    places = np.zeros(size, np.uint32)
-    todo = np.arange(len(sequences))
-    while len(todo):  # all at once: the first that wants a free place gets it, the others try the next one
-        wish = at[todo]
-        free = places[wish] == 0
-        wanted, first = np.unique(np.where(free, wish, -1 - np.arange(len(wish))), return_index=True)
-        winner = first[wanted >= 0]
-        places[wish[winner]] = entry[todo[winner]]
-        rest = np.ones(len(todo), bool)
-        rest[winner] = False
-        todo = todo[rest]
-        at[todo] = np.where(places[at[todo]] != 0, (at[todo] + 1) % size, at[todo])
-    header = np.array([0x324D4C54, size, model.order, START, END, 0, 0, 0], np.uint32)
+    table = model.table
+    file = tree({k: (sequences, steps(chance, 127), steps(rest, 63)) for k, (sequences, chance, rest) in table.items()})
     with open(path, "wb") as f:
-        f.write(header.tobytes() + places.tobytes())
-    lengths = ", ".join(f"{k}: {len(tables[k][0])}" for k in tables)
-    print(f"{len(sequences)} sequences ({lengths}), {size * 4 + 32} bytes")
+        f.write(file)
+    lengths = {k: len(sequences) for k, (sequences, _, _) in table.items()}
+    print(f"{sum(lengths.values())} sequences {lengths}, {len(file)} bytes")
 
 
 # ---- the search
@@ -258,7 +304,9 @@ class Decoder:
         self.beam, self.model, usual = beam(), None, on_the_board()
         self.weight, self.bonus = usual[0] if weight is None else weight, usual[1] if bonus is None else bonus
         if self.weight < 0:
-            raise ValueError("the search leaves out what a language model can only make worse: the weight must not be below 0")
+            raise ValueError(
+                "the search leaves out what a language model can only make worse: the weight must not be below 0"
+            )
         self.c = ctypes.CDLL(None)
         self.c.free.argtypes = [ctypes.c_void_p]
         self.malloc = ctypes.cast(self.c.malloc, ctypes.c_void_p)
@@ -321,8 +369,8 @@ def build(a):
 
 
 def check(model, samples, order):
-    """Do the probabilities in the file add up to one? (Now and then the 19 bits of another sequence look the
-    same.) And between how many pieces does the model still hesitate in the dev sets (perplexity)?"""
+    """Do the probabilities in the file, in steps of 1/8, still add up to one? And between how many pieces does the
+    model hesitate in the dev sets (perplexity)?"""
     rng, off = np.random.default_rng(1), []
     for ids in samples:
         for i in rng.permutation(len(ids))[:100]:
@@ -392,7 +440,7 @@ def main():
     c.add_argument(
         "--text", nargs="+", default=["train:1"], help='texts with their weights: "train", SET+SET or a file'
     )
-    c.add_argument("--entries", type=int, default=850000, help="sequences that stay; one takes 5 bytes")
+    c.add_argument("--entries", type=int, default=850000, help="sequences that stay; one takes 4.5 bytes")
     c.add_argument("--order", type=int, default=5, help="pieces in the longest sequence")
     c.set_defaults(do=build)
     c = commands.add_parser("scores")

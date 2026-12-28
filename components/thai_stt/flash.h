@@ -1,4 +1,4 @@
-// The files that the recogniser needs, in the chip's flash, each in a partition of its own: "model" (.mmrt, 6.2 MB) and "words" (.lm, 4.3 MB). For boards
+// The files that the recogniser needs, in the chip's flash, each in a partition of its own: "model" (.mmrt, 6.2 MB) and "words" (.lm, 3.9 MB). For boards
 // that are to work without a network.
 #pragma once
 #ifdef THAI_STT_APP                                          // ESPHome puts every header of a component into its main.cpp: this one is for the app's own file only

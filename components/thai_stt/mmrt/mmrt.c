@@ -20,8 +20,16 @@
 #include "esp_heap_caps.h"
 // Lists with an entry for every tensor or layer. Each layer reads a few of them, so they need none of the fast memory
 #define LIST(n, each) heap_caps_calloc_prefer((n), (each), 2, MALLOC_CAP_SPIRAM, MALLOC_CAP_DEFAULT)
+#define LIST_NEAR(n, each) heap_caps_calloc_prefer((n), (each), 2, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT, MALLOC_CAP_DEFAULT)
 #else
 #define LIST(n, each) calloc((n), (each))
+#define LIST_NEAR LIST
+#endif
+#ifdef MMRT_S3
+#include "esp_memory_utils.h"
+#define FAST(p) esp_ptr_internal(p)
+#else
+#define FAST(p) 0
 #endif
 #ifdef MMRT_P4
 // The P4's vector unit can't load from its low-power RTC RAM, which ESP-IDF counts as internal
@@ -30,10 +38,15 @@
 #define SIMD_REACH(p) (!esp_ptr_in_rtc_dram_fast(p) && !esp_ptr_in_rtc_slow(p))
 #define ROWS_ALLOC(n) heap_caps_aligned_alloc(16, (n), MALLOC_CAP_SPIRAM)
 #define C1_READY() mmrt_p4_matmul_ok()
+#include "esp_cache.h"
+#define KEPT(p, n) esp_cache_msync((p), (n), ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_UNALIGNED)  // the DMA reads it: out of the cache with it
+#define HEADS 1
 #else
 #define SIMD_REACH(p) 1
 #define ROWS_ALLOC(n) aligned_alloc(16, (n))
 #define C1_READY() 1
+#define KEPT(p, n) (void)0
+#define HEADS 0
 #endif
 
 mmrt_trace_fn mmrt_trace;
@@ -164,42 +177,37 @@ static const int32_t *op_bias(const mmrt_model_t *m, const mmrt_op_t *op)
 }
 
 #ifdef MMRT_C1
-// Op i's 1x1 as the group kernel wants it: the weights packed [N/16][C][16] int8 -- INT8 ones where they are, CB4 ones decoded once and
-// kept (PSRAM) -- and its bias with the rounding 2^(shift - 1) added, right behind them. 0 if there's no memory: then another path.
-static int op_c1(mmrt_model_t *m, int i, const int8_t **wc, const int32_t **bias)
+// So many bytes in front of a 1x1's weights are a copy of those of the depthwise layer before it: what the two read then lies together
+static size_t c1_head(const mmrt_model_t *m, int i)
 {
+    const mmrt_op_t *d = &m->ops[i - 1];
+    return HEADS && i && d->kind == MMRT_DWCONV && d->out == d[1].in0 ? ((size_t)m->tensors[d->in0].channels * d->K + 63) & ~63u : 0;
+}
+
+// Op i's 1x1 as the group kernel wants it (mmrt_c1_pack): the weights as int8, with the bias. Made once and kept (PSRAM). NULL if there's no memory: then
+// another path
+static const int8_t *op_c1(mmrt_model_t *m, int i)
+{
+    if (m->wdec && m->wdec[i]) return m->wdec[i];
     const mmrt_op_t *op = &m->ops[i];
-    const int C = m->tensors[op->in0].channels, N = m->tensors[op->out].channels, n = m->hdr->n_ops;
-    const int8_t *w = op_weights(m, i);
-    const size_t gb = MMRT_C1_GROUP(C), dec = op->wfmt == MMRT_W_INT8 && !MMRT_C1_TWO(C) ? 0 : gb * (N / 16);
-    if (!dec && (uintptr_t)w & 15) return 0;
-    if (!m->wdec && !(m->wdec = (int8_t **)LIST(n, sizeof(*m->wdec)))) return 0;
-    if (!m->wdec[i]) {
-        int8_t *d = (int8_t *)ROWS_ALLOC(dec + N * sizeof(int32_t));
-        if (!d) return 0;
-        if (dec && MMRT_C1_TWO(C)) {
-            int8_t *rows = (int8_t *)ROWS_ALLOC(256 * 16);
-            if (!rows) {
-                free(d);
-                return 0;
-            }
-            for (int g = 0; g < N / 16; g++) {
-                mmrt_wload(rows, w, op->wfmt, C, g, 1);
-                mmrt_c1_two(d + g * gb, rows);
-            }
-            free(rows);
-        } else if (dec) {
-            mmrt_wload(d, w, op->wfmt, C, 0, N / 16);
-        }
-        int32_t *b = (int32_t *)(d + dec);
-        const int32_t *from = op_bias(m, op);
-        for (int k = 0; k < N; k++) b[k] = (from ? from[k] : 0) + (op->shift > 0 ? 1 << (op->shift - 1) : 0);
-        m->wdec[i] = d;
-        m->wdec_bytes += dec;
+    const int C = m->tensors[op->in0].channels, N = m->tensors[op->out].channels;
+    const int32_t *bias = op_bias(m, op);
+    const size_t gb = MMRT_C1_GROUP(C), head = c1_head(m, i), all = head + gb * (N / 16);
+    if (!m->wdec && !(m->wdec = (int8_t **)LIST(m->hdr->n_ops, sizeof(*m->wdec)))) return NULL;
+    int8_t *d = (int8_t *)ROWS_ALLOC(all), *rows = d ? (int8_t *)ROWS_ALLOC((size_t)C * 16) : NULL;
+    if (!rows) {
+        free(d);
+        return NULL;
     }
-    *wc = dec ? m->wdec[i] : w;
-    *bias = (const int32_t *)(m->wdec[i] + dec);
-    return 1;
+    if (head) memcpy(d, op_weights(m, i - 1), (size_t)C * op[-1].K);
+    for (int g = 0; g < N / 16; g++) {
+        mmrt_wload(rows, op_weights(m, i), op->wfmt, C, g, 1);
+        mmrt_c1_pack(d + head + g * gb, rows, C, bias ? bias + g * 16 : NULL, op->shift);
+    }
+    free(rows);
+    KEPT(d, all);
+    m->wdec_bytes += all;
+    return m->wdec[i] = d + head;
 }
 #endif
 
@@ -232,12 +240,20 @@ static const int8_t *op_rows(mmrt_model_t *m, int i, const int8_t *w, int wfmt, 
 
 void mmrt_close(mmrt_model_t *m, mmrt_free_fn release)
 {
+#ifdef MMRT_P4
+    mmrt_p4_begin(NULL, 0);
+    free(m->loads);
+    m->loads = NULL;
+#endif
+#ifdef MMRT_C1
     if (m->wdec) {
-        for (uint32_t i = 0; i < m->hdr->n_ops; i++) free(m->wdec[i]);
+        for (uint32_t i = 0; i < m->hdr->n_ops; i++)
+            if (m->wdec[i]) free(m->wdec[i] - c1_head(m, i));
         free(m->wdec);
         m->wdec = NULL;
         m->wdec_bytes = 0;
     }
+#endif
     if (m->wrows) {
         for (uint32_t i = 0; i < m->hdr->n_ops; i++) free(m->wrows[i]);
         free(m->wrows);
@@ -253,6 +269,7 @@ void mmrt_close(mmrt_model_t *m, mmrt_free_fn release)
     free(m->buf);
     free(m->at);
     free(m->room);
+    free(m->plan);
     memset(m, 0, sizeof(*m));
 }
 
@@ -260,7 +277,7 @@ static int conv_out_len(int T, int K, int stride, int pad) { return (T + 2 * pad
 
 // An exporter may put the 1x1 conv of a block's shortcut between the scale and the add that end the block. Nothing keeps that conv
 // from running before the scale: scale, add and ReLU then follow each other and are one pass over the layer (match_tail). late():
-// op i is such a scale. op_at(): the op that runs at place p.
+// op i is such a scale. find_op(): the op that runs at place p.
 static int late(const mmrt_model_t *m, int i)
 {
     if (i < 0 || i + 2 >= (int)m->hdr->n_ops) return 0;
@@ -268,7 +285,18 @@ static int late(const mmrt_model_t *m, int i)
     return o[0].kind == MMRT_MUL && o[1].kind == MMRT_CONV1X1 && o[1].in0 != o[0].out && o[2].kind == MMRT_ADD &&
            (o[2].in0 == o[0].out) != (o[2].in1 == o[0].out);
 }
-static int op_at(const mmrt_model_t *m, int p) { return late(m, p) ? p + 1 : late(m, p - 1) ? p - 1 : p; }
+static int find_op(const mmrt_model_t *m, int p) { return late(m, p) ? p + 1 : late(m, p - 1) ? p - 1 : p; }
+
+// What the order of the layers says about them. It is the same for every run, so it is worked out once (make_plan). The model's own tables lie in the PSRAM,
+// and the weights push them out of the cache between any two layers: to look all this up there took longer than a small layer.
+typedef struct mmrt_place {
+    uint16_t op;              // the op that runs at this place
+    uint16_t last;            // of the tensor with this number: the last place that reads it, n_ops for the network's output
+    uint8_t relu;             // this op is a table that is nothing but a ReLU
+    uint8_t q, q2, room, gap; // of a depthwise layer and the 1x1 after it: over_itself() for them and for the two after them, room_after(), gap_from_start()
+} mmrt_place_t;
+#define op_at(m, p) ((m)->plan[p].op)
+#define LAST(m, x) ((m)->plan[x].last)
 
 #if defined(MMRT_S3) || defined(MMRT_C1) || defined(MMRT_RVV)
 // A LUT op that is exactly ReLU at an unchanged exponent (vector max instead of a lookup).
@@ -284,14 +312,14 @@ static int is_relu_lut(const mmrt_model_t *m, const mmrt_op_t *op)
 // Fused block tail starting at place i: [MUL] -> [ADD] -> ReLU LUT (at least two of them),
 // each intermediate used only by the next op, ADD at equal exponents. Returns the number
 // of ops covered (0 = not fusable) and the kernel's operands (other: the tensor that r is).
-static int match_tail(const mmrt_model_t *m, const int *last, int i, int n_ops, const int8_t **a,
+static int match_tail(const mmrt_model_t *m, int i, int n_ops, const int8_t **a,
                       const int8_t **s, const int8_t **r, int *shift, uint16_t *out, uint16_t *other)
 {
     const mmrt_op_t *op = &m->ops[op_at(m, i)];
     int j = i;
     *s = NULL;
     *r = NULL;
-    *shift = 0;
+    *shift = 1;  // of the scale; without one no kernel looks at it, but the P4's want one that they know
     *other = NONE16;
     *a = m->at[op->in0];
     if (op->kind == MMRT_MUL) {
@@ -305,7 +333,7 @@ static int match_tail(const mmrt_model_t *m, const int *last, int i, int n_ops, 
         uint16_t prev = j > i ? op->out : NONE16;
         if (prev != NONE16) {
             if ((ad->in0 == prev) == (ad->in1 == prev)) return 0;                       // not this scale's, or twice this scale's: one by one
-            if (last[prev] != j) return 0;
+            if (LAST(m, prev) != j) return 0;
             *other = ad->in0 == prev ? ad->in1 : ad->in0;
         } else {
             *other = ad->in1;
@@ -317,7 +345,7 @@ static int match_tail(const mmrt_model_t *m, const int *last, int i, int n_ops, 
     if (j == i || j >= n_ops) return 0;
     const mmrt_op_t *lu = &m->ops[op_at(m, j)];
     const uint16_t sum = m->ops[op_at(m, j - 1)].out;
-    if (!is_relu_lut(m, lu) || lu->in0 != sum || last[sum] != j) return 0;
+    if (!m->plan[j].relu || lu->in0 != sum || LAST(m, sum) != j) return 0;
     *out = lu->out;
     return j - i + 1;
 }
@@ -340,25 +368,23 @@ static int pass_pw_tail(mmrt_model_t *m, int i, const int8_t *a, const int8_t *s
     return mmrt_s3_pw_tail(m->at[p->in0], m->tensors[p->in0].channels, p->stride, op_weights(m, i), p->wfmt, op_bias(m, p),
                            m->tensors[p->out].channels, p->shift, p->relu, a, s, shift, T, y);
 }
-static int pass_sums(int T, int N) { return N <= 256 && T * 128 < 1 << 19; }
+static int pass_sums(int T, int N) { return N <= 640 && T * 128 < 1 << 19; }
 #define pass_mean mmrt_s3_mean_of_sums
 #else
 static int pass_dw_pw(mmrt_model_t *m, int i, int8_t *y, int gap, int T, int sums)
 {
     const mmrt_op_t *d = &m->ops[i], *p = d + 1;
     const int8_t *x = m->at[d->in0], *w;
-    const int32_t *bias;
-    return SIMD_REACH(x) && SIMD_REACH(y) && op_c1(m, i + 1, &w, &bias) &&
+    return SIMD_REACH(x) && SIMD_REACH(y) && (w = op_c1(m, i + 1)) &&
            mmrt_p4_dw_pw(x, m->gap[d->in0], m->T[d->in0], m->tensors[d->in0].channels, op_weights(m, i), d->K, d->stride, d->pad, d->shift, d->relu,
-                         w, bias, m->tensors[p->out].channels, p->shift, p->relu, y, gap, T, sums);
+                         w, m->tensors[p->out].channels, p->shift, p->relu, y, gap, T, sums);
 }
 static int pass_pw_tail(mmrt_model_t *m, int i, const int8_t *a, const int8_t *s, int shift, int T, int8_t *y)
 {
     const mmrt_op_t *p = &m->ops[i];
     const int8_t *x = m->at[p->in0], *w;
-    const int32_t *bias;
-    return SIMD_REACH(x) && SIMD_REACH(y) && SIMD_REACH(a) && (!s || SIMD_REACH(s)) && op_c1(m, i, &w, &bias) &&
-           mmrt_p4_pw_tail(x, m->tensors[p->in0].channels, p->stride, w, bias, m->tensors[p->out].channels, p->shift, p->relu, a, s, shift, T, y);
+    return SIMD_REACH(x) && SIMD_REACH(y) && SIMD_REACH(a) && (!s || SIMD_REACH(s)) && (w = op_c1(m, i)) &&
+           mmrt_p4_pw_tail(x, m->tensors[p->in0].channels, p->stride, w, m->tensors[p->out].channels, p->shift, p->relu, a, s, shift, T, y);
 }
 static int pass_sums(int T, int N) { return N <= 640; }
 #define pass_mean mmrt_p4_mean_of_sums
@@ -374,13 +400,13 @@ static int pass_sums(int T, int N) { return N <= 640; }
 // ended: what it needs first is still there.
 
 // Can the depthwise layer at place p and the 1x1 after it do that with tensor x, which they have to read? q, or 0
-static int over_itself(const mmrt_model_t *m, const int *last, int p, int n_ops, int x)
+static int over_itself(const mmrt_model_t *m, int p, int n_ops, int x)
 {
     if (p + 1 >= n_ops) return 0;
     const int i = op_at(m, p);
     const mmrt_op_t *d = &m->ops[i], *w = d + 1;
-    return d->kind == MMRT_DWCONV && op_at(m, p + 1) == i + 1 && w->kind == MMRT_CONV1X1 && w->in0 == d->out && last[d->out] == p + 1 &&
-           d->in0 == x && x != (int)m->hdr->input && last[x] == p && d->stride == 1 && w->stride == 1 && d->K % 2 && d->pad == d->K / 2 &&
+    return d->kind == MMRT_DWCONV && op_at(m, p + 1) == i + 1 && w->kind == MMRT_CONV1X1 && w->in0 == d->out && LAST(m, d->out) == p + 1 &&
+           d->in0 == x && x != (int)m->hdr->input && LAST(m, x) == p && d->stride == 1 && w->stride == 1 && d->K % 2 && d->pad == d->K / 2 &&
            m->tensors[x].channels == m->tensors[w->out].channels ? d->pad : 0;
 }
 
@@ -400,11 +426,11 @@ static int room_after(const mmrt_model_t *m, int p, int n_ops)
 
 // A layer whose input somebody else still wants makes a new buffer. If an odd number of layers then work over themselves in it, the last one would have no
 // partner and need a third buffer. So the new one, x, gets its gap from the start: as wide as the first of them, at place p, needs it, or 0
-static int gap_from_start(const mmrt_model_t *m, const int *last, int p, int n_ops, int x)
+static int gap_from_start(const mmrt_model_t *m, int p, int n_ops, int x)
 {
     int n = 0;
-    const int q = over_itself(m, last, p, n_ops, x);
-    for (; over_itself(m, last, p, n_ops, x); p += 2, n++) x = m->ops[op_at(m, p + 1)].out;
+    const int q = over_itself(m, p, n_ops, x);
+    for (; over_itself(m, p, n_ops, x); p += 2, n++) x = m->ops[op_at(m, p + 1)].out;
     return n % 2 ? q : 0;
 }
 
@@ -435,23 +461,75 @@ static const int8_t *layer_weights(const mmrt_model_t *m, int i, size_t *n)
     return w;
 }
 
-// Tells the cache what comes next: the weights of the first big 1x1 layer from place p on
+// Tells the cache what comes next: the weights of the first big 1x1 layer from place p on, and those of the small ones before it (a volume knob), which lie
+// in front of them in the file
 static void look_ahead(const mmrt_model_t *m, int p, int n_ops)
 {
+    const int8_t *from = NULL, *to = NULL;
     for (; p < n_ops; p++) {
         const int i = op_at(m, p);
         if (m->ops[i].kind != MMRT_CONV1X1) continue;
         size_t n;
         const int8_t *w = layer_weights(m, i, &n);
-        if (n < 16 * 1024) continue;
-        mmrt_s3_ahead(w, n);
-        return;
+        if (!from || w < to || w - to > 1024) from = w;
+        to = w + n;
+        if (n >= 16 * 1024) break;
     }
-    mmrt_s3_ahead(NULL, 0);
+    mmrt_s3_ahead(from, to - from);
 }
 #else
-static void look_ahead(const mmrt_model_t *m, int p, int n_ops) { (void)m, (void)p, (void)n_ops; }  // (the P4 does it group by group: mmrt_port.c)
+static void look_ahead(const mmrt_model_t *m, int p, int n_ops) { (void)m, (void)p, (void)n_ops; }  // (the P4 has a list of all of them: list_loads())
 #endif
+#endif
+
+static int make_plan(mmrt_model_t *m)
+{
+    const mmrt_header_t *h = m->hdr;
+    const int n = (int)h->n_ops;
+    if (h->n_ops > 0xfff0 || h->n_tensors > 0xfff0) return 0;
+    if (!(m->plan = (mmrt_place_t *)LIST_NEAR(h->n_ops > h->n_tensors ? h->n_ops : h->n_tensors, sizeof(*m->plan)))) return 0;
+    for (int p = 0; p < n; p++) {
+        const mmrt_op_t *op = &m->ops[m->plan[p].op = find_op(m, p)];
+        LAST(m, op->in0) = p;
+        if (op->in1 != NONE16) LAST(m, op->in1) = p;
+#if defined(MMRT_S3) || defined(MMRT_C1) || defined(MMRT_RVV)
+        m->plan[p].relu = is_relu_lut(m, op);
+#endif
+    }
+    LAST(m, h->output) = n;  // survives the run
+#ifdef ONE_PASS
+    for (int p = 0; p + 2 < n; p++) {
+        const mmrt_op_t *op = &m->ops[op_at(m, p)], *pw = &m->ops[op_at(m, p + 1)];
+        mmrt_place_t *t = m->plan + p;
+        if (op->kind != MMRT_DWCONV || pw->kind != MMRT_CONV1X1) continue;
+        t->q = over_itself(m, p, n, op->in0);
+        t->q2 = over_itself(m, p + 2, n, pw->out);
+        t->room = room_after(m, p + 2, n);
+        t->gap = gap_from_start(m, p + 2, n, pw->out);
+    }
+#endif
+    return 1;
+}
+
+#ifdef MMRT_P4
+// What the 1x1 layers of a run read, in their order
+static void list_loads(mmrt_model_t *m)
+{
+    const int n = (int)m->hdr->n_ops;
+    mmrt_p4_load_t *l = (mmrt_p4_load_t *)LIST_NEAR(n, sizeof(*l));
+    int k = 0;
+    m->loads = l;
+    for (int p = 0; l && p < n; p++) {
+        const int i = op_at(m, p);
+        const mmrt_op_t *op = &m->ops[i];
+        if (op->kind != MMRT_CONV1X1) continue;
+        const int C = m->tensors[op->in0].channels, N = m->tensors[op->out].channels, head = c1_head(m, i);
+        const int8_t *w = C % 16 || N % 16 ? NULL : op_c1(m, i);
+        if (!w) return;                                  // one that goes another way: then none does
+        l[k++] = (mmrt_p4_load_t){w - head, head, MMRT_C1_GROUP(C), N / 16};
+    }
+    m->n_loads = l ? k : 0;
+}
 #endif
 
 const int8_t *mmrt_run(mmrt_model_t *m, const int8_t *input, int T_in, int *T_out,
@@ -459,15 +537,11 @@ const int8_t *mmrt_run(mmrt_model_t *m, const int8_t *input, int T_in, int *T_ou
 {
     const mmrt_header_t *h = m->hdr;
     const int n_ops = (int)h->n_ops;
-    // last use of every tensor, so intermediates can be freed early
-    int *last = (int *)LIST(h->n_tensors, sizeof(int));
-    if (!last) return NULL;
-    for (int p = 0; p < n_ops; p++) {
-        const mmrt_op_t *op = &m->ops[op_at(m, p)];
-        last[op->in0] = p;
-        if (op->in1 != NONE16) last[op->in1] = p;
-    }
-    last[h->output] = n_ops;  // survives the run
+    if (!m->plan && !make_plan(m)) return NULL;
+#ifdef MMRT_P4
+    if (!mmrt_use_ref && !m->loads) list_loads(m);
+    mmrt_p4_begin((const mmrt_p4_load_t *)m->loads, mmrt_use_ref ? 0 : m->n_loads);
+#endif
     for (uint32_t i = 0; i < h->n_tensors; i++) {  // drop anything left from a previous run
         if (m->buf[i] && i != h->input) release(m->buf[i]);
         m->buf[i] = NULL;
@@ -488,19 +562,20 @@ const int8_t *mmrt_run(mmrt_model_t *m, const int8_t *input, int T_in, int *T_ou
             const int8_t *a, *s, *r;
             int shift;
             uint16_t out, other;
-            int span = match_tail(m, last, p + join, n_ops, &a, &s, &r, &shift, &out, &other);
+            int span = match_tail(m, p + join, n_ops, &a, &s, &r, &shift, &out, &other);
             // the 1x1 is not there yet: only the sum may need it
-            if (join && (span < 2 || other != op->out || last[op->out] != p + span - 1 || first->in0 == op->out ||
+            if (join && (span < 2 || other != op->out || LAST(m, op->out) != p + span - 1 || first->in0 == op->out ||
                          (first->kind == MMRT_MUL && first->in1 == op->out))) span = 0;
             if (span) {
                 const int T = m->T[first->in0], C = m->tensors[first->in0].channels;
-                // in place, where nobody else wants what goes in: one buffer less to fetch and to write back
-                const int same = last[first->in0] < p + join + span && first->in0 != h->input;
+                // In place, where nobody else wants what goes in: one buffer less to fetch and to write back. But often the S3's fast memory has room for only
+                // one of these buffers, and the layers of a block, which work in it again and again, need it most. So a block that had it gives it to the next
+                // one: its result, which that one reads at its beginning and once more at its end, goes elsewhere. Not so for short sounds: when what went into
+                // the block lies in the fast memory, too, the next one gets that place.
+                const int only = FAST(m->at[first->in0]) && !(join && FAST(m->at[op->in0]));
+                const int same = LAST(m, first->in0) < p + join + span && first->in0 != h->input && !(only && LAST(m, out) > p + join + span);
                 int8_t *mem = same ? m->buf[first->in0] : (int8_t *)alloc((size_t)T * C), *y = same ? m->at[first->in0] : mem;
-                if (!mem) {
-                    free(last);
-                    return NULL;
-                }
+                if (!mem) return NULL;
 #ifdef ONE_PASS
                 if (join) {
                     look_ahead(m, p + 1 + span, n_ops);
@@ -520,7 +595,7 @@ const int8_t *mmrt_run(mmrt_model_t *m, const int8_t *input, int T_in, int *T_ou
                     for (int j = p; j < p + span; j++) {  // free inputs whose last use was in the span
                         uint16_t ins[2] = {m->ops[op_at(m, j)].in0, m->ops[op_at(m, j)].in1};
                         for (int k = 0; k < 2; k++) {
-                            if (ins[k] != NONE16 && last[ins[k]] >= p && last[ins[k]] < p + span &&
+                            if (ins[k] != NONE16 && LAST(m, ins[k]) >= p && LAST(m, ins[k]) < p + span &&
                                 ins[k] != h->input && m->buf[ins[k]]) {
                                 release(m->buf[ins[k]]);
                                 m->buf[ins[k]] = NULL;
@@ -537,20 +612,17 @@ const int8_t *mmrt_run(mmrt_model_t *m, const int8_t *input, int T_in, int *T_ou
 #ifdef ONE_PASS
         // depthwise -> 1x1 whose only consumer it is: together, what goes from one to the other stays in fast memory
         if (!mmrt_use_ref && op->kind == MMRT_DWCONV && i + 1 < n_ops && m->ops[i + 1].kind == MMRT_CONV1X1 &&
-            m->ops[i + 1].in0 == op->out && last[op->out] == p + 1 && m->ops[i + 1].stride == 1) {
+            m->ops[i + 1].in0 == op->out && LAST(m, op->out) == p + 1 && m->ops[i + 1].stride == 1) {
             const mmrt_op_t *pw = &m->ops[i + 1];
             const int N = m->tensors[pw->out].channels, T = conv_out_len(m->T[op->in0], op->K, op->stride, op->pad);
             // over its own input, if the layer after it can do so too; that one then puts the frames right again
-            const int back = m->gap[op->in0], q = over_itself(m, last, p, n_ops, op->in0), q2 = over_itself(m, last, p + 2, n_ops, pw->out);
+            const int back = m->gap[op->in0], q = m->plan[p].q, q2 = m->plan[p].q2;
             const int out = !back && T >= 4 && q && q <= m->room[op->in0] && q2 && q2 <= q ? q : 0;
-            int room = back || out ? m->room[op->in0] : room_after(m, p + 2, n_ops);
-            int gap = back || out || T < 4 ? out : gap_from_start(m, last, p + 2, n_ops, pw->out);
+            int room = back || out ? m->room[op->in0] : m->plan[p].room;
+            int gap = back || out || T < 4 ? out : m->plan[p].gap;
             if (gap > room) gap = 0;
             int8_t *mem = back || out ? m->buf[op->in0] : (int8_t *)alloc((size_t)(T + 2 * room) * N);
-            if (!mem) {
-                free(last);
-                return NULL;
-            }
+            if (!mem) return NULL;
             int8_t *y = mem + (size_t)room * N;
             // the mean over time that follows comes out of the same pass
             const mmrt_op_t *mean = p + 2 < n_ops ? &m->ops[op_at(m, p + 2)] : NULL;
@@ -563,7 +635,7 @@ const int8_t *mmrt_run(mmrt_model_t *m, const int8_t *input, int T_in, int *T_ou
                 m->room[pw->out] = room;
                 m->gap[pw->out] = gap;
                 if (mmrt_trace) mmrt_trace(i + 1, pw, gap ? NULL : y, T, N);
-                if (last[op->in0] <= p + 1 && op->in0 != h->input && m->buf[op->in0]) {
+                if (LAST(m, op->in0) <= p + 1 && op->in0 != h->input && m->buf[op->in0]) {
                     release(m->buf[op->in0]);
                     m->buf[op->in0] = NULL;
                 }
@@ -573,7 +645,7 @@ const int8_t *mmrt_run(mmrt_model_t *m, const int8_t *input, int T_in, int *T_ou
                     keep(m, mean->out, avg, avg, 1);
                     if (mmrt_trace) mmrt_trace(op_at(m, p + 1), mean, avg, 1, N);
                     p += 1;
-                    if (last[pw->out] <= p && m->buf[pw->out]) {
+                    if (LAST(m, pw->out) <= p && m->buf[pw->out]) {
                         release(m->buf[pw->out]);
                         m->buf[pw->out] = NULL;
                     }
@@ -596,17 +668,11 @@ const int8_t *mmrt_run(mmrt_model_t *m, const int8_t *input, int T_in, int *T_ou
         const int Ho = is2d ? conv_out_len(H2, op->K, op->stride, op->pad) : 0;
         const int Wo = is2d ? conv_out_len(W2, op->K, op->stride, op->pad) : 0;
         if (is2d) {
-            if (!W2 || H2 * W2 != Tx || Ho < 1 || Wo < 1) {
-                free(last);
-                return NULL;
-            }
+            if (!W2 || H2 * W2 != Tx || Ho < 1 || Wo < 1) return NULL;
             Ty = Ho * Wo;
         }
         int8_t *y = (int8_t *)alloc((size_t)Ty * Cy);
-        if (!y) {
-            free(last);
-            return NULL;
-        }
+        if (!y) return NULL;
         const int8_t *w = op->kind == MMRT_CONV1X1 || op->kind == MMRT_DWCONV || op->kind == MMRT_DWCONV2D
                               ? op_weights(m, i) : (const int8_t *)(m->blob + op->w_off);
 #ifdef MMRT_RVV  // the vector kernels, unless they decline (then what follows)
@@ -668,11 +734,10 @@ const int8_t *mmrt_run(mmrt_model_t *m, const int8_t *input, int T_in, int *T_ou
 #ifdef MMRT_C1
             // the P4's group kernel on the packed layout
             const int8_t *wc = NULL;
-            const int32_t *bias = NULL;
             if (!mmrt_use_ref && Cx % 16 == 0 && Cy % 16 == 0 && !((uintptr_t)x & 15) && !((uintptr_t)y & 15)
                 && op->shift >= 0 && op->shift <= 13 && SIMD_REACH(x) && SIMD_REACH(y) && C1_READY()
-                && op_c1(m, i, &wc, &bias)) {
-                mmrt_conv1x1_c1(x, Cx, wc, bias, Cy, op->stride, op->shift, op->relu, y, Ty);
+                && (wc = op_c1(m, i))) {
+                mmrt_conv1x1_c1(x, Cx, wc, Cy, op->stride, op->shift, op->relu, y, Ty);
                 break;
             }
 #endif
@@ -696,7 +761,6 @@ const int8_t *mmrt_run(mmrt_model_t *m, const int8_t *input, int T_in, int *T_ou
                 int8_t *wd = (int8_t *)alloc((size_t)Cx * Cy);
                 if (!wd) {
                     release(y);
-                    free(last);
                     return NULL;
                 }
                 mmrt_wload(wd, w, op->wfmt, Cx, 0, Cy / 16);
@@ -726,7 +790,6 @@ const int8_t *mmrt_run(mmrt_model_t *m, const int8_t *input, int T_in, int *T_ou
             mmrt_add_ref(x, m->at[op->in1], Tx * Cx, op->e_a, op->e_b, op->e_out, y);
             break;
         default:
-            free(last);
             return NULL;
         }
         keep(m, op->out, y, y, Ty);
@@ -734,13 +797,12 @@ const int8_t *mmrt_run(mmrt_model_t *m, const int8_t *input, int T_in, int *T_ou
         // free inputs whose last use was this op
         uint16_t ins[2] = {op->in0, op->in1};
         for (int k = 0; k < 2; k++) {
-            if (ins[k] != NONE16 && last[ins[k]] == p && ins[k] != h->input && m->buf[ins[k]]) {
+            if (ins[k] != NONE16 && LAST(m, ins[k]) == p && ins[k] != h->input && m->buf[ins[k]]) {
                 release(m->buf[ins[k]]);
                 m->buf[ins[k]] = NULL;
             }
         }
     }
-    free(last);
     *T_out = m->T[h->output];
     return m->at[h->output];
 }

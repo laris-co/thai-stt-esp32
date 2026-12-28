@@ -101,8 +101,11 @@ typedef struct {
     size_t wcache_bytes;
     int8_t **wrows;           // per 1x1 op: its weights as rows (MMRT_ROWDOT: made on first use, kept)
     size_t wrows_bytes;
-    int8_t **wdec;            // per 1x1 op (MMRT_C1): int4 weights decoded, and behind them the bias with the rounding in it (kept)
+    struct mmrt_place *plan;  // what the order of the layers says about each of them (made on first use, kept)
+    int8_t **wdec;            // per 1x1 op (MMRT_C1): its weights as int8, with the bias and the rounding (kept)
     size_t wdec_bytes;
+    void *loads;              // on the P4: what the 1x1 ops read, in their order (mmrt_port.h)
+    int n_loads;
 } mmrt_model_t;
 
 // Allocator hooks: activations can be large (PSRAM on the S3).
@@ -119,6 +122,10 @@ const int8_t *mmrt_run(mmrt_model_t *m, const int8_t *input, int T_in, int *T_ou
                        mmrt_alloc_fn alloc, mmrt_free_fn release);
 
 void mmrt_close(mmrt_model_t *m, mmrt_free_fn release);
+
+// For work before and after the network: fn does the numbers `from` to `to`, `to` not included. Of 0 to n, one core of the S3 and the P4 takes the first
+// half and the calling one the second, at the same time; elsewhere it's one call for all.
+void mmrt_split(void (*fn)(void *arg, int from, int to), void *arg, int n);
 
 // Bytes of one output group (16 channels) of 1x1 weights with C inputs, in format wfmt.
 size_t mmrt_wgroup_bytes(int C, int wfmt);

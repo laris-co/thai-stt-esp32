@@ -22,7 +22,7 @@ cd build/linux
 echo "2daacb8c480142eae8160c2c55fd3c4ef32d603f8455e776eb84658babdfd3c1  $card" | sha256sum -c
 files=(../../../model/thai-stt.{mmrt,lm} ../../../test/speech/[1-5].wav)
 ../x86_64/thai-stt "${files[@]}" > right                                          # what the PC says. These are the checksums of the boards:
-[ "$(cut -d ' ' -f 4 right | xargs)" = "aaa231ff 30db36cb a7f2b69c ec44cd33 145869a1" ] || { echo "the program for the PC is wrong already"; exit 1; }
+[ "$(cut -d ' ' -f 4 right | xargs)" = "8afdb1fe aafba112 0424b21c 610120c4 f1994bed" ] || { echo "the program for the PC is wrong already"; exit 1; }
 check() {     # check TIMES FILE: has each of the five lines so many times, and no other line about these sounds
   diff <(for _ in $(seq "$1"); do cat right; done | sort) <(grep -a '^[1-5]\.wav ' "$2" | sort)
   echo "$((5 * $1)) times the right checksum and the right text"
