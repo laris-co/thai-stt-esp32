@@ -8,11 +8,20 @@ Milliseconds from the end of a recording to its text on 28 December 2026, the mi
 
 | recording | ESP32-S3 | ESP32-P4 |
 |---|---|---|
-| 2.3 s | 197 (505) | 119 (251) |
-| 4.6 s | 333 (773) | 208 (451) |
-| 10.3 s | 670 (1490) | 440 (1076) |
-| 4.6 s, with noise | 333 (778) | 208 (453) |
-| 10.3 s, with noise | 691 (1682) | 447 (1151) |
+| 2.3 s | 90 (505) | 35 (251) |
+| 4.6 s | 133 (773) | 62 (451) |
+| 10.3 s | 275 (1490) | 135 (1076) |
+| 4.6 s, with noise | 134 (778) | 62 (453) |
+| 10.3 s, with noise | 283 (1682) | 139 (1151) |
+
+How the 4.6 s came down:
+
+| | ESP32-S3 | ESP32-P4 |
+|---|---|---|
+| 27 December | 773 | 451 |
+| a faster engine, the same results bit for bit | 333 | 208 |
+| faster still, the same results bit for bit | 297 | 157 |
+| a smaller network, as good as the larger one ([training](../training/)) | 133 | 62 |
 
 This replaces what is on the board: bootloader, partition table and app. **Make a backup first** (`esptool read-flash 0 0x1000000 before.bin`) and write it
 back afterwards (`esptool write-flash 0 before.bin`).
