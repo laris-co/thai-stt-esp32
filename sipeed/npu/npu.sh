@@ -11,7 +11,7 @@ if [ "${3-}" != inside ]; then
 fi
 trap 'chown -R "$OWNER" "$out"' EXIT      # as root, as the maker's guide has it: another user is told that a licence key is missing
 n=$1 kind=$2 out=/ai/npu-$1-$2; mkdir -p "$out/in" "$out/said"; cd "$out"
-tar -cf measure.tar -C "/ai/measure-$n" $(cd "/ai/measure-$n" && ls ./*.npy)
+tar -cf measure.tar -C "/ai/measure-${n%p}" $(cd "/ai/measure-${n%p}" && ls ./*.npy)
 layers='[]'; [ "$kind" = U8 ] || layers='[{"start_tensor_names":["DEFAULT"],"end_tensor_names":["DEFAULT"],"data_type":"U16"}]'
 cat > config.json <<END
 {"model_type": "ONNX", "npu_mode": "NPU2", "input": "/ai/t$n.onnx", "output_dir": "$out/made", "target_hardware": "AX620E",
@@ -22,7 +22,7 @@ cat > config.json <<END
 END
 pulsar2 build --config config.json
 : > list
-for f in /ai/try-"$n"/*.npy; do
+for f in /ai/try-"${n%p}"/*.npy; do
   name=$(basename "$f" .npy); mkdir -p "in/$name"; echo "$name" >> list
   python3 -c "import numpy, sys; numpy.load(sys.argv[1]).tofile(sys.argv[2])" "$f" "in/$name/features.bin"
 done
