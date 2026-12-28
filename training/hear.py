@@ -4,7 +4,7 @@ import numpy as np
 import torch
 
 from chip import Chip
-from net import Mel, Net, padded
+from net import Mel, padded, restore
 from sets import ENGLISH, units
 
 
@@ -17,9 +17,7 @@ def load(checkpoint, where):
     weights = torch.load(checkpoint, map_location="cpu", weights_only=True)["net"]
     if "w.out" in weights:
         return Chip.load(weights, where)
-    net = Net(len(weights["out.bias"]) - 1, len(weights["mid_out.bias"]) - 1)
-    net.load_state_dict(weights)
-    return net.to(where).eval()
+    return restore(weights).to(where).eval()
 
 
 def load_mel(where):

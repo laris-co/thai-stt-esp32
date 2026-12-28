@@ -712,6 +712,35 @@ mmrt_s3_cb4_beat:
     retw
     .size   mmrt_s3_cb4_beat, .-mmrt_s3_cb4_beat
 
+// void mmrt_s3_int8_beat(int8_t *a, int8_t *b, const int8_t *rows, int n32)
+//
+// The same for 32 * n32 rows of weights that have 8 bits already.
+    .macro COPY2 one, two
+    ee.vld.128.ip q0, a4, 16
+    ee.vld.128.ip q1, a4, 16
+    ee.vst.128.ip q0, \one, 16
+    ee.vst.128.ip q1, \two, 16
+    .endm
+    .align 4
+    .global mmrt_s3_int8_beat
+    .type   mmrt_s3_int8_beat, @function
+mmrt_s3_int8_beat:
+    entry   a1, 32
+    movi    a10, 7
+.Lib_32:
+    COPY2   a3, a3
+    loop    a10, .Lib_1
+    COPY2   a2, a3
+.Lib_1:
+    COPY2   a2, a2
+    loop    a10, .Lib_2
+    COPY2   a3, a2
+.Lib_2:
+    addi    a5, a5, -1
+    bnez    a5, .Lib_32
+    retw
+    .size   mmrt_s3_int8_beat, .-mmrt_s3_int8_beat
+
 // void mmrt_s3_dw2d_px(int8_t *y, const int8_t *x, const int8_t *w, const mmrt_s3_dw2d_t *a)
 //
 // One output pixel of a 2-D depthwise conv, all channel groups: mmrt_s3_dw_row with an outer

@@ -291,7 +291,7 @@ static int match_tail(const mmrt_model_t *m, const int *last, int i, int n_ops, 
     int j = i;
     *s = NULL;
     *r = NULL;
-    *shift = 0;
+    *shift = 1;  // of the scale; without one no kernel looks at it, but the P4's want one that they know
     *other = NONE16;
     *a = m->at[op->in0];
     if (op->kind == MMRT_MUL) {

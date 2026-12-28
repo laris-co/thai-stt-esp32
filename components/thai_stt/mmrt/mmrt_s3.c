@@ -68,6 +68,7 @@ typedef struct {
 } mmrt_s3_c1b_t;
 void mmrt_s3_c1_beat(int8_t *y, const int8_t *x, const mmrt_s3_c1b_t *a);
 void mmrt_s3_cb4_beat(int8_t *a, int8_t *b, const uint8_t *idx, const uint32_t *pairs, int n32);
+void mmrt_s3_int8_beat(int8_t *a, int8_t *b, const int8_t *rows, int n32);
 
 typedef struct {
     int groups;
@@ -309,7 +310,8 @@ static void order(int k, const int8_t *from, const int8_t *to)
     s_orders[k].n = to > from && esp_ptr_external_ram(from) ? (((uint32_t)to + 63) & ~63u) - ((uint32_t)from & ~63u) : 0;
 }
 
-void mmrt_s3_ahead(const void *w, size_t n) { order(4, w, (const int8_t *)w + (w && n <= 48 * 1024 ? n : 0)); }
+#define AHEAD_BYTES (48 * 1024)       // of the next layer's weights, at most: the cache has 64 KB, and this layer still needs some of them
+void mmrt_s3_ahead(const void *w, size_t n) { order(4, w, (const int8_t *)w + (n < AHEAD_BYTES ? n : AHEAD_BYTES)); }
 
 static inline int cache_is_free(void) { return REG_READ(EXTMEM_DCACHE_PRELOAD_CTRL_REG) & EXTMEM_DCACHE_PRELOAD_DONE; }
 
@@ -421,8 +423,12 @@ void mmrt_s3_conv1x1(const int8_t *x, int T_in, int C, const int8_t *w, int wfmt
     int chunk = two ? 2 * per_buf : per_buf;
     if (chunk > groups) chunk = groups;
     if (chunk > BIAS_GROUPS) chunk = BIAS_GROUPS;
+    const uint32_t next_at = s_orders[4].at, next_n = s_orders[4].n;  // the next layer's weights: only the last chunk may fetch them
     for (int g0 = 0; g0 < groups; g0 += chunk) {
         int ng = groups - g0 < chunk ? groups - g0 : chunk;
+        const int more = groups - g0 - ng;
+        if (more) mmrt_s3_ahead(w + (g0 + ng) * mmrt_wgroup_bytes(C, wfmt), (more < chunk ? more : chunk) * mmrt_wgroup_bytes(C, wfmt));
+        else s_orders[4].at = next_at, s_orders[4].n = next_n;
         if (bias) pack_bias(bias + g0 * 16, ng * 16, s_bias_q, 0);
         c1_job_t job = {{bias ? s_bias_q : NULL, C / 16 - 1, ng, shift, relu},
                         y + g0 * 16, x, w, wfmt, g0, N, C, stride, T_out};
@@ -522,11 +528,16 @@ static void fused_load(const fused_job_t *j, int half)
     const int g0 = half ? j->aA.groups : 0, ng = half ? j->aB.groups : j->aA.groups;
     if (j->beat) {
         uint32_t *pairs = (uint32_t *)s_tile[half];
-        const size_t gb = mmrt_wgroup_bytes(256, MMRT_W_CB4);
+        const size_t gb = mmrt_wgroup_bytes(256, j->wfmt);
         for (int g = g0; g < g0 + ng; g++) {
             const uint8_t *src = (const uint8_t *)j->w + g * gb;
+            int8_t *a = j->wA + g * BEAT_ROWS, *b = j->wB + g * BEAT_ROWS;
+            if (j->wfmt == MMRT_W_INT8) {
+                mmrt_s3_int8_beat(a, b, (const int8_t *)src, 256 / 32);
+                continue;
+            }
             mmrt_s3_cb4_pairs(pairs, (const int8_t *)src);
-            mmrt_s3_cb4_beat(j->wA + g * BEAT_ROWS, j->wB + g * BEAT_ROWS, src + 256, pairs, 256 / 32);
+            mmrt_s3_cb4_beat(a, b, src + 256, pairs, 256 / 32);
         }
     } else {
         wload(half ? j->wB : j->wA, j->w, j->wfmt, j->dw.C, g0, ng, half);
@@ -598,7 +609,7 @@ static void fused_part(void *arg, int part)
 
 int mmrt_s3_fuse = 1;
 
-static int in_beat(int C, int N, const int8_t *w, int wfmt) { return C == 256 && N <= 256 && wfmt == MMRT_W_CB4 && !((uintptr_t)w & 15); }
+static int in_beat(int C, int N, const int8_t *w) { return C == 256 && N <= 256 && !((uintptr_t)w & 15); }
 
 static int fused_fits(int C, int N)
 {
@@ -619,7 +630,7 @@ int mmrt_s3_dw_pw(const int8_t *x, int gap_x, int T_in, int C, const int8_t *dw_
         memcpy(at - gap_x * C, at + gap_x * C, (size_t)right * C);
         memcpy(at + (gap_x - left) * C, at - (gap_x + left) * C, (size_t)left * C);
     }
-    const int beat = in_beat(C, N, pw_w, pw_wfmt);
+    const int beat = in_beat(C, N, pw_w);
     if (bias || beat) pack_bias(bias, N, s_bias_q, beat && pw_shift ? 1 << (pw_shift - 1) : 0);
     if (sums) memset(s_sums, 0, sizeof(s_sums));
     fused_job_t j = {{x, dw_w, NULL, T_in, C, K, stride, pad, dw_shift, dw_relu, T},
@@ -636,7 +647,7 @@ int mmrt_s3_pw_tail(const int8_t *x, int C, int stride, const int8_t *w, int wfm
 {
     const int gA = N / 32;
     if (N > TILE_C || !fused_fits(C, N)) return 0;
-    const int beat = in_beat(C, N, w, wfmt);
+    const int beat = in_beat(C, N, w);
     if (bias || beat) pack_bias(bias, N, s_bias_q, beat && shift ? 1 << (shift - 1) : 0);
     fused_job_t j = {{x, NULL, NULL, T * stride, C, 1, stride, 0, 0, 0, T},
                      y, N, T, w, wfmt, s_wstage0, s_wstage1,

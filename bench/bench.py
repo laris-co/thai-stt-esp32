@@ -2,7 +2,7 @@
 """How fast is the recogniser on a real board, and is it still the same recogniser?
 
   bench.py clips                      makes clips.bin out of ../test/speech, before the first build
-  bench.py lengths                    makes lengths.bin for a build with -DLENGTHS=1: what every length must give, computed here by the plain C code (long)
+  bench.py lengths [MODEL]            makes lengths.bin for a build with -DLENGTHS=1: what every length must give, computed here by the plain C code (long)
   bench.py run PORT LOG               starts the board anew and writes down what it says until it is done        (uvx --with pyserial python bench.py run ...)
   bench.py show LOG [BEFORE.log]      the middle of all runs of every recording; with BEFORE: what has changed. Ends with an error if a result is not the same
   bench.py steps LOG [BEFORE.log]     where the network's time goes, from a build with -DSTEPS=1"""
@@ -75,7 +75,7 @@ int main(int c, char **v) {        // MODEL sound.raw first step: a checksum of 
 """
 
 
-def lengths(first=16):
+def lengths(model=HERE / "../model/thai-stt.mmrt", first=16):
     """The features of the longest recording with noise, and a checksum of the scores for every number of frames of it"""
     sys.path.insert(0, str(HERE / "../tools"))
     import pc
@@ -88,7 +88,7 @@ def lengths(first=16):
         pathlib.Path(t, "sound.raw").write_bytes(data[at : at + 2 * samples])
         sources = [f"{t}/main.c"] + [os.path.join(pc.STT, f) for f in pc.SOURCES]
         subprocess.run([os.environ.get("CC", "cc"), "-O3", *pc.stand_ins(t), "-o", f"{t}/pc", *sources, "-lm"], check=True)
-        said = lambda a, step: subprocess.run([f"{t}/pc", str(HERE / "../model/thai-stt.mmrt"), f"{t}/sound.raw", str(a), str(step)], stdout=subprocess.PIPE, check=True).stdout
+        said = lambda a, step: subprocess.run([f"{t}/pc", str(model), f"{t}/sound.raw", str(a), str(step)], stdout=subprocess.PIPE, check=True).stdout
         features, jobs = said(0, 0), os.cpu_count()
         with concurrent.futures.ThreadPoolExecutor(jobs) as pool:
             parts = pool.map(lambda k: said(first + k, jobs), range(jobs))
@@ -254,8 +254,8 @@ def main():
     what, *more = sys.argv[1:] or [""]
     if what == "clips" and not more:
         clips()
-    elif what == "lengths" and not more:
-        lengths()
+    elif what == "lengths" and len(more) < 2:
+        lengths(*more)
     elif what == "run" and len(more) == 2:
         run(*more)
     elif what == "show" and len(more) in (1, 2):
