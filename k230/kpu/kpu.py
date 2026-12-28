@@ -15,6 +15,7 @@
   --dump            keep what the compiler writes about each of its steps: build/dump-NAME, 250 MB"""
 
 import argparse
+import functools
 import hashlib
 import json
 import multiprocessing
@@ -68,8 +69,15 @@ def features(name):
     return np.fromfile(OUT / f"{name}.feat", np.int8).reshape(-1, 80)
 
 
+@functools.cache
+def step():
+    """what one step of the engine's scores is worth: 1/2 in the first network, 1/4 in the one after it"""
+    _, tensors, ops, _ = to_onnx.read(MODEL[0])
+    return 2.0 ** tensors[ops[-1]["out"]][1]
+
+
 def scores(name):
-    return np.fromfile(OUT / f"{name}.scores", np.int8).reshape(-1, 513) / 2
+    return np.fromfile(OUT / f"{name}.scores", np.int8).reshape(-1, 513) * step()
 
 
 def filled(f, frames):
@@ -133,7 +141,7 @@ def against(rows):
     print(f"{'':26}{'difference of scores':>24}{'other likeliest':>19}   letters that differ in the text")
     print(f"{'':26}{'mean':>12}{'largest':>12}{'piece':>19}   without the search, with it")
     for (name, y, want), (text, plain), (text_e, plain_e) in zip(rows, its, ours):
-        d, other = np.abs(np.clip(y, -64, 63.5) - want), (y.argmax(1) != want.argmax(1)).sum()  # the engine's 8 bits hold no more than that
+        d, other = np.abs(np.clip(y, -128 * step(), 127 * step()) - want), (y.argmax(1) != want.argmax(1)).sum()  # the engine's 8 bits hold no more than that
         letters = f"{edits(plain_e, plain)} of {len(plain_e)}, {edits(text_e, text)} of {len(text_e)}"
         print(f"{name:26}{d.mean():12.2f}{d.max():12.1f}{f'{other} of {len(y)}':>19}   {letters}")
         for what, e, i in (("without the search", plain_e, plain), ("with it", text_e, text)):
