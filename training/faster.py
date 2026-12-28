@@ -215,7 +215,7 @@ def main():
     q.add_argument("name")
     q.add_argument("--init", required=True)
     longer = "blocks that make the frames twice as long, in their last convolution or, with a minus, in the first one"
-    q.add_argument("--longer", default="0,-1,7", help=longer)
+    q.add_argument("--longer", default="0,1,7", help=longer)
     q.add_argument("--taps", type=int, default=13, help="no kernel stays longer than this")
     q.add_argument("--repeats", default=REPEATS, help="convolutions that a block keeps: the first ones and the last")
     q.add_argument("--knobs", default=KNOBS, help="blocks that keep their volume knob")
