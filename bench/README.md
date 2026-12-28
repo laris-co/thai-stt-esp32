@@ -50,14 +50,14 @@ python3 bench.py show new.log logs/s3-start.log                                 
 ## Is it always right?
 
 Seven runs of five recordings say little about mistakes that are rare. Four more builds look for them, and a new inner loop passes all of them on the board
-before it goes in, the last one with one step more of the core's voltage ([see below](#the-s3s-core-voltage)):
+before it goes in, the test with random numbers with more of the core's voltage ([see below](#the-s3s-core-voltage)):
 
 - `-DRUNS=150` runs every recording so often. The chip counts how many runs gave something else than the first one, and `bench.py show` does so, too.
 - `-DWRITES=1`: meanwhile another task writes into the flash all the time (the partition `nvs`). A finished app does so now and then for its settings, and the
   chip stops both cores and their cache for that, wherever they are.
 - `-DLENGTHS=1`: a recording of every length from 0.2 to 10.3 s, in steps of 10 ms, against the scores that the plain C code gives on a computer.
   `python3 bench.py lengths` works those out first; that is nine minutes for one core, or less if there are more.
-- `-DSOAK=60`: layers with random numbers on both cores, a minute for each line, compared with the plain C code. Sound and results lie in the PSRAM, so the
+- `-DSOAK=60`: layers with random numbers on both cores, a minute for each line, compared with the plain C code (`-DWIDTH=96` for 96 channels instead of 256). Sound and results lie in the PSRAM, so the
   cores stop for it and go on again all the time. The S3 does it at three voltages of the core.
 
 An option stays with a build folder until it is set to nothing (`-DSOAK=`).
@@ -69,17 +69,21 @@ is too low now and then: a layer comes out with a wrong number. `-DSOAK=60` on a
 
 | layers with a wrong number | as ESP-IDF sets it | one step more | two steps more |
 |---|---|---|---|
-| depthwise and 1x1 in one pass | **1** of 31,735 | 0 of 31,736 | 0 of 31,736 |
-| depthwise by itself | 0 of 74,398 | 0 of 74,409 | 0 of 74,409 |
-| depthwise with a ReLU | **451** of 73,361 | 0 of 73,848 | 0 of 73,847 |
-| 1x1 by itself | 0 of 34,661 | 0 of 34,772 | 0 of 34,774 |
+| depthwise and 1x1 in one pass | 0 of 32,821 | 0 of 32,821 | 0 of 32,821 |
+| depthwise by itself | **224** of 74,381 | **14** of 74,707 | not measured |
+| depthwise with a ReLU | **16** of 74,037 | 0 of 74,143 | not measured |
+| 1x1 by itself | 0 of 36,571 | 0 of 36,571 | not measured |
+| in one pass, 640 outputs | 0 of 13,742 | 0 of 13,742 | not measured |
+| 1x1, 640 inputs | 0 of 10,001 | 0 of 10,001 | not measured |
 
-This network has no depthwise layer with a ReLU. The S3's loop for it is an older one, and it finds a voltage that is too low sooner than the others. How often changes
-from run to run: the same test some hours before had 23.
+Our networks run all their depthwise layers in the one pass with the 1x1 behind them. But that is not always right either at ESP-IDF's voltage: a second test had
+1 of 32,820. How often it happens changes from run to run and with the loops: the engine before this one had 451 mistakes with a ReLU and none by itself, and at
+two steps none at all in any line. The last lines at two steps are missing because the program that wrote the log stopped too early. In the second test the board
+was gone from the USB after the first voltage, and came back only when it had been without power for some minutes. We do not know why.
 
 The test is harder than real use: with real recordings 750 of 750 results were right at ESP-IDF's voltage (`-DRUNS=150`, `logs/s3-many.log`).
 
-Two steps more, one of them in reserve, take care of it: `voltage_steps: 2` in the finished app, `-DVOLTAGE=2` in the benchmark. It never gets more than the
+One step is not enough for every loop, so we advise two: `voltage_steps: 2` in the finished app, `-DVOLTAGE=2` in the benchmark. It never gets more than the
 1.3 V where ESP-IDF stops, too (`mmrt_s3_voltage()`). Whoever says nothing gets the voltage that ESP-IDF sets. The core's power goes up by about 7 % with two
 steps; that is computed, not measured. All this is known from one board. If the soak test finds something on yours at two steps, please
 [tell us](https://github.com/laris-co/thai-stt-esp32/issues).
